@@ -9,6 +9,7 @@ import EmployeeDetailPage from './pages/EmployeeDetailPage.tsx'
 import EmployeesPage from './pages/EmployeesPage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
 import MyHolidayPage from './pages/MyHolidayPage.tsx'
+import NewEmployeePage from './pages/NewEmployeePage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import { paths } from './paths.ts'
 
@@ -36,6 +37,14 @@ export const router = createBrowserRouter([
       },
       { path: 'calendar', element: <CalendarPage /> },
       { path: 'employees', element: <EmployeesPage /> },
+      {
+        path: 'employees/new',
+        element: (
+          <RequireAuth roles={pageRoles.manageEmployees}>
+            <NewEmployeePage />
+          </RequireAuth>
+        ),
+      },
       { path: 'employees/:employeeId', element: <EmployeeDetailPage /> },
       {
         path: 'approvals',

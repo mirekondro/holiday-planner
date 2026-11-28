@@ -12,6 +12,8 @@ export const pageRoles = {
   myHoliday: ['Employee'],
   calendar: allRoles,
   employees: allRoles,
+  manageEmployees: ['SystemOwner'],
+  manageSchedules: ['Accountant', 'SystemOwner'],
   approvals: ['Accountant'],
   admin: ['SystemOwner'],
 } as const satisfies Record<string, readonly Role[]>
@@ -26,6 +28,7 @@ export function rolesForPath(path: string): readonly Role[] {
   if (match(paths.myHoliday)) return pageRoles.myHoliday
   if (match(paths.approvals)) return pageRoles.approvals
   if (match(paths.admin)) return pageRoles.admin
+  if (match(paths.newEmployee)) return pageRoles.manageEmployees
   return allRoles
 }
 

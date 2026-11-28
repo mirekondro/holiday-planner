@@ -1,0 +1,145 @@
+.toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.toolbar input[type='search'] {
+  flex: 1;
+  min-width: 200px;
+}
+
+.form {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.form label,
+.field-label {
+  display: grid;
+  gap: 4px;
+  font-weight: 500;
+  color: var(--text-h);
+}
+
+.form input,
+.toolbar input {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+.schedule-editor input[type='time'] {
+  padding: 2px 6px;
+}
+
+.button {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.button.secondary {
+  background: none;
+  color: var(--accent);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.field-errors,
+.form-problem {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+.field-errors {
+  padding-left: 18px;
+}
+
+.form-problem {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(220, 38, 38, 0.1);
+}
+
+.form-problem p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.success {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(47, 143, 107, 0.12);
+  color: #2f8f6b;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+}
+
+.card h2 {
+  margin-top: 0;
+  font-size: 20px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.facts dt {
+  font-weight: 500;
+  color: var(--text-h);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.badge.inactive {
+  background: var(--off-bg);
+  color: var(--text);
+}
+
+.card .data-table + h2 {
+  margin-top: 32px;
+}
