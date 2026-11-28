@@ -10,4 +10,5 @@ public class AppDataConnection(DataOptions<AppDataConnection> options) : DataCon
     public ITable<AppUserEntity> Users => this.GetTable<AppUserEntity>();
     public ITable<WorkScheduleEntity> WorkSchedules => this.GetTable<WorkScheduleEntity>();
     public ITable<WorkScheduleDayEntity> WorkScheduleDays => this.GetTable<WorkScheduleDayEntity>();
+    public ITable<CalendarDayOffEntity> DaysOff => this.GetTable<CalendarDayOffEntity>();
 }

@@ -10,6 +10,8 @@
  * ---------------------------------------------------------------
  */
 
+export type DayOffType = "PublicHoliday" | "CompanyDayOff";
+
 export type UserRole = "Employee" | "Accountant" | "SystemOwner";
 
 export interface LoginResponse {
@@ -43,16 +45,13 @@ export interface LoginRequest {
   password?: string;
 }
 
-export interface EmployeeDto {
+export interface DayOffDto {
   /** @format guid */
   id?: string;
-  firstName?: string;
-  lastName?: string;
-  email?: string;
   /** @format date */
-  employmentStart?: string;
-  /** @format date */
-  employmentEnd?: string | null;
+  day?: string;
+  name?: string;
+  type?: DayOffType;
 }
 
 export type ValidationProblemDetails = HttpValidationProblemDetails & {
@@ -64,6 +63,29 @@ export type HttpValidationProblemDetails = ProblemDetails & {
   errors?: Record<string, string[]>;
   [key: string]: any;
 };
+
+export interface CreateDayOffRequest {
+  /** @format date */
+  day?: string | null;
+  name?: string;
+  type?: DayOffType | null;
+}
+
+export interface ImportDanishHolidaysRequest {
+  includeCompanyDays?: boolean;
+}
+
+export interface EmployeeDto {
+  /** @format guid */
+  id?: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  /** @format date */
+  employmentStart?: string;
+  /** @format date */
+  employmentEnd?: string | null;
+}
 
 export interface CreateEmployeeRequest {
   firstName?: string;
@@ -422,6 +444,86 @@ export class Api<
         path: `/api/Auth/me`,
         method: "GET",
         format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags DaysOff
+     * @name DaysOffGetAll
+     * @request GET:/api/days-off
+     */
+    daysOffGetAll: (
+      query?: {
+        /** @format int32 */
+        year?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<DayOffDto[], ValidationProblemDetails>({
+        path: `/api/days-off`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags DaysOff
+     * @name DaysOffCreate
+     * @request POST:/api/days-off
+     * @secure
+     */
+    daysOffCreate: (data: CreateDayOffRequest, params: RequestParams = {}) =>
+      this.request<DayOffDto, ValidationProblemDetails | ProblemDetails>({
+        path: `/api/days-off`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: "application/json",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags DaysOff
+     * @name DaysOffImportDanish
+     * @request POST:/api/days-off/import-danish/{year}
+     * @secure
+     */
+    daysOffImportDanish: (
+      year: number,
+      data: ImportDanishHolidaysRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<DayOffDto[], any>({
+        path: `/api/days-off/import-danish/${year}`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: "application/json",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags DaysOff
+     * @name DaysOffDelete
+     * @request DELETE:/api/days-off/{id}
+     * @secure
+     */
+    daysOffDelete: (id: string, params: RequestParams = {}) =>
+      this.request<void, ProblemDetails>({
+        path: `/api/days-off/${id}`,
+        method: "DELETE",
+        secure: true,
         ...params,
       }),
 

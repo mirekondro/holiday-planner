@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { addMonths, daysOfMonth, formatYearMonth, parseYearMonth, toIsoDate } from '../features/calendar/calendarUtils.ts'
 import HolidayGrid from '../features/calendar/HolidayGrid.tsx'
-import { mockAbsences, mockEmployees, mockNonWorkingDays } from '../features/calendar/mockData.ts'
+import { mockAbsences, mockEmployees } from '../features/calendar/mockData.ts'
+import { useDaysOff } from '../features/calendar/useDaysOff.ts'
 
 const monthFormat = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
 
@@ -13,7 +14,8 @@ export default function CalendarPage() {
   const today = toIsoDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
   const shown = parseYearMonth(searchParams.get('month'), now)
 
-  const days = daysOfMonth(shown, mockNonWorkingDays)
+  const daysOff = useDaysOff(shown.year)
+  const days = daysOfMonth(shown, daysOff.days)
 
   const goTo = (delta: number) => setSearchParams({ month: formatYearMonth(addMonths(shown, delta)) })
 
@@ -33,6 +35,8 @@ export default function CalendarPage() {
           Today
         </button>
       </div>
+
+      {daysOff.failed && <p className="placeholder">Could not load public holidays – they are not marked.</p>}
 
       <HolidayGrid days={days} employees={mockEmployees} absences={mockAbsences} today={today} />
 

@@ -1,7 +1,7 @@
-import type { CalendarEmployee, NonWorkingDay, PlannedAbsence } from './types.ts'
+import type { CalendarEmployee, PlannedAbsence } from './types.ts'
 
-// TEMPORARY: replaced by API calls once the backend has employees, holiday requests
-// and the public holiday calendar.
+// TEMPORARY: replaced by API calls once the backend has holiday requests.
+// (Public holidays and days off already come from the API – see useDaysOff.)
 
 export const mockEmployees: CalendarEmployee[] = [
   { id: '0b6f1c8e-3f2a-4d1b-9a7e-1c2d3e4f5a01', name: 'Lianna L. Christensen' },
@@ -48,12 +48,4 @@ export const mockAbsences: PlannedAbsence[] = [
   // January 2027
   absence(gert, '2027-01-11', '2027-01-15', 'Week6'),
   absence(susanne, '2027-01-25', '2027-01-29'),
-]
-
-export const mockNonWorkingDays: NonWorkingDay[] = [
-  { date: '2026-12-24', name: 'Christmas Eve (company day off)' },
-  { date: '2026-12-25', name: 'Christmas Day' },
-  { date: '2026-12-26', name: 'Boxing Day' },
-  { date: '2026-12-31', name: "New Year's Eve (company day off)" },
-  { date: '2027-01-01', name: "New Year's Day" },
 ]
