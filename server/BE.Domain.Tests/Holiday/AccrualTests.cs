@@ -7,7 +7,6 @@ public class AccrualTests
 {
     private static readonly AccrualRules Rules = AccrualRules.BusinessEsbjerg;
 
-    // Částečný úvazek 20 h/týden: po–čt 5 h, pá 0 h.
     private static WorkSchedule PartTime20(DateOnly validFrom, DateOnly? validTo = null) =>
         new(validFrom, validTo,
         [
@@ -17,11 +16,9 @@ public class AccrualTests
             new WorkDay(DayOfWeek.Thursday, new TimeOnly(8, 0), new TimeOnly(13, 0))
         ]);
 
-    // Anna: plný úvazek od 1. 9. 2026.
     private static Employment FullTimeFromSep2026() =>
         new(new DateOnly(2026, 9, 1), null, [WorkSchedule.FullTime(new DateOnly(2026, 9, 1))]);
 
-    // Zadání: po–čt 7,5 h, pá 7 h = 37 h týdně.
     [Fact]
     public void FullTimeSchedule_Is37HoursPerWeek()
     {
@@ -33,7 +30,6 @@ public class AccrualTests
         Assert.Equal(0m, schedule.HoursOn(DayOfWeek.Saturday));
     }
 
-    // Zadání: týdny 1–5 = 25 dní = 185 h ročně. Kumulativní zaokrouhlení → přesně 185,00, ne 185,04.
     [Fact]
     public void Weeks1to5_FullTime_WholeEarningYear_Is185Hours()
     {
@@ -43,7 +39,6 @@ public class AccrualTests
         Assert.Equal(185.00m, result);
     }
 
-    // Zadání: 6. týden = 12 × 3,083 = 37 h ročně.
     [Fact]
     public void Week6_FullTime_WholeCalendarYear_Is37Hours()
     {
@@ -54,7 +49,6 @@ public class AccrualTests
         Assert.Equal(37.00m, result);
     }
 
-    // Hodiny za měsíc se připíšou až po jeho skončení („den získaný v říjnu se dá vzít v listopadu").
     [Theory]
     [InlineData(2026, 9, 30, 0.00)]
     [InlineData(2026, 10, 1, 15.42)]
@@ -68,7 +62,6 @@ public class AccrualTests
         Assert.Equal((decimal)expected, result);
     }
 
-    // Částečný úvazek se počítá poměrně: 185 × 20/37 = 100 h.
     [Fact]
     public void Weeks1to5_PartTime20Hours_WholeYear_Is100Hours()
     {
@@ -79,7 +72,6 @@ public class AccrualTests
         Assert.Equal(100.00m, result);
     }
 
-    // Nástup 16. 9.: září má 15 odpracovaných dní → 15/30 × 15,4167 = 7,71 h.
     [Fact]
     public void Weeks1to5_StartMidMonth_CountsCalendarDays()
     {
@@ -90,7 +82,6 @@ public class AccrualTests
         Assert.Equal(7.71m, result);
     }
 
-    // 6. týden při nástupu 16. 9.: září 15 × 0,103 h + říjen–prosinec 3 × 3,083 h = 10,79 h.
     [Fact]
     public void Week6_StartMidMonth_UsesAbout0Point103HoursPerDay()
     {
@@ -101,7 +92,6 @@ public class AccrualTests
         Assert.Equal(10.79m, result);
     }
 
-    // Odchod 15. 3. 2027: září–únor celé (6 × 15,4167 = 92,5) + březen 15/30 (7,71) = 100,21 h, pak nic.
     [Fact]
     public void Weeks1to5_LeavingMidMonth_StopsAccrual()
     {
@@ -113,7 +103,6 @@ public class AccrualTests
         Assert.Equal(100.21m, result);
     }
 
-    // Změna úvazku 1. 1. 2027: září–prosinec plný (4 × 15,4167) + leden–srpen 20 h (8 × 8,3333) = 128,33 h.
     [Fact]
     public void Weeks1to5_ScheduleChange_UsesTheScheduleValidInEachMonth()
     {
@@ -128,7 +117,6 @@ public class AccrualTests
         Assert.Equal(128.33m, result);
     }
 
-    // Za rok, kdy zaměstnanec ještě nepracoval, se nic nepřipíše.
     [Fact]
     public void Weeks1to5_BeforeEmployment_IsZero()
     {
