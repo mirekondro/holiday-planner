@@ -51,13 +51,20 @@ function writeStorage(value: string | null) {
 // --- A tiny store that React components subscribe to with useSyncExternalStore -------------------
 
 let current: Session | null = parseStoredSession(readStorage(), new Date())
+let loggedOutByUser = false
 const listeners = new Set<() => void>()
+
+/** True after "Log out" (not after an expired token) – then login should not return to the old page. */
+export function wasLoggedOutByUser(): boolean {
+  return loggedOutByUser
+}
 
 export function getSession(): Session | null {
   return current
 }
 
-export function setSession(session: Session | null) {
+export function setSession(session: Session | null, options: { byUser?: boolean } = {}) {
+  loggedOutByUser = session === null && options.byUser === true
   current = session
   writeStorage(session ? JSON.stringify(session) : null)
   listeners.forEach((listener) => listener())

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { paths } from '../paths.ts'
 import { canAccess, homePath, type Role } from './access.ts'
+import { wasLoggedOutByUser } from './session.ts'
 import { useSession } from './useAuth.ts'
 
 interface RequireAuthProps {
@@ -16,8 +17,10 @@ export default function RequireAuth({ roles, children }: RequireAuthProps) {
   const location = useLocation()
 
   if (!session) {
-    // Remember where the user wanted to go, so login can send them back there.
-    return <Navigate to={paths.login} replace state={{ from: location.pathname + location.search }} />
+    // Remember where the user wanted to go (e.g. the token expired), so login can send them back there.
+    // After a deliberate "Log out" we start fresh instead.
+    const state = wasLoggedOutByUser() ? undefined : { from: location.pathname + location.search }
+    return <Navigate to={paths.login} replace state={state} />
   }
 
   if (roles && !canAccess(session.user.role, roles)) {

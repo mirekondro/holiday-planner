@@ -18,7 +18,7 @@ export async function login(email: string, password: string): Promise<Session> {
 }
 
 export function logout() {
-  setSession(null)
+  setSession(null, { byUser: true })
 }
 
 /** The logged-in user, or null. Re-renders the component when someone logs in or out. */

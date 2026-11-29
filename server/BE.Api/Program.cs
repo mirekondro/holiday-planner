@@ -40,7 +40,8 @@ builder.Services
 
 // --- Authorization (what may you do?) – see Auth/Policies.cs and README.md ----------------------
 builder.Services.AddAuthorization(options => options.AddHolidayPlannerPolicies());
-builder.Services.AddRateLimiter(options => options.AddHolidayPlannerRateLimits());
+var loginAttemptsPerMinute = builder.Configuration.GetValue("RateLimits:LoginPerMinute", RateLimits.DefaultLoginAttemptsPerMinute);
+builder.Services.AddRateLimiter(options => options.AddHolidayPlannerRateLimits(loginAttemptsPerMinute));
 
 builder.Services.AddOpenApiDocument(c =>
 {

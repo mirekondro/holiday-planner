@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseStoredSession } from './session.ts'
+import { parseStoredSession, setSession, wasLoggedOutByUser } from './session.ts'
 
 const now = new Date('2026-11-26T12:00:00Z')
 const valid = {
@@ -19,5 +19,15 @@ describe('parseStoredSession', () => {
 
   it.each([null, '', 'not json', '{}', JSON.stringify({ ...valid, token: '' })])('ignores broken data: %s', (raw) => {
     expect(parseStoredSession(raw, now)).toBeNull()
+  })
+})
+
+describe('wasLoggedOutByUser', () => {
+  it('is true only after a deliberate log out, not when the token expired', () => {
+    setSession(null, { byUser: true })
+    expect(wasLoggedOutByUser()).toBe(true)
+
+    setSession(null) // e.g. the API answered 401
+    expect(wasLoggedOutByUser()).toBe(false)
   })
 })
