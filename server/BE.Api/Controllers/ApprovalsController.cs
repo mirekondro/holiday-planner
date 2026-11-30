@@ -1,0 +1,176 @@
+using BE.Api.Auth;
+using BE.Api.Contracts;
+using BE.Domain.Holiday;
+using BE.Infrastructure.Database;
+using BE.Infrastructure.Entities;
+using LinqToDB;
+using LinqToDB.Async;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BE.Api.Controllers;
+
+[ApiController]
+[Route("api/approvals")]
+[Authorize(Policy = Policies.Accountant)]
+public class ApprovalsController(AppDataConnection db, TimeProvider time) : ControllerBase
+{
+    [HttpGet]
+    [ProducesResponseType<List<RequestForApprovalDto>>(StatusCodes.Status200OK)]
+    public async Task<List<RequestForApprovalDto>> Pending()
+    {
+        var pending = await db.Requests
+            .Where(r => r.Status == nameof(RequestStatus.Pending))
+            .OrderBy(r => r.CreatedAt)
+            .ToListAsync();
+
+        var employeeIds = pending.Select(r => r.EmployeeId).Distinct().ToList();
+        var names = (await db.Employees.Where(e => employeeIds.Contains(e.Id)).ToListAsync())
+            .ToDictionary(e => e.Id, e => $"{e.FirstName} {e.LastName}");
+
+        var result = new List<RequestForApprovalDto>();
+        foreach (var request in pending)
+        {
+            var available = await AvailableHoursAsync(request);
+            result.Add(new RequestForApprovalDto(HolidayRequestMapping.ToDto(request),
+                                                 names.GetValueOrDefault(request.EmployeeId, ""), available));
+        }
+
+        return result;
+    }
+
+    [HttpPost("{id:guid}/approve")]
+    [ProducesResponseType<HolidayRequestDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<HolidayRequestDto>> Approve(Guid id, DecideRequestBody body)
+    {
+        var request = await db.Requests.FirstOrDefaultAsync(r => r.Id == id);
+        if (request is null)
+            return NotFound();
+
+        if (request.Status != nameof(RequestStatus.Pending))
+            return Conflict(new ProblemDetails { Title = "Only pending requests can be approved or declined." });
+
+        if (request.Type != nameof(RequestType.Holiday))
+            return Conflict(new ProblemDetails { Title = $"{request.Type} requests cannot be approved here yet." });
+
+        var employment = await db.LoadEmploymentAsync(request.EmployeeId);
+        if (employment is null)
+            return NotFound();
+
+        var account = Enum.Parse<HolidayAccount>(request.Account);
+        var from = request.StartDate!.Value;
+        var to = request.EndDate!.Value;
+        var entries = await db.LoadLedgerAsync(request.EmployeeId);
+        var daysOff = await db.LoadDaysOffAsync(from, to);
+        var requestedOn = DateOnly.FromDateTime(request.CreatedAt.LocalDateTime);
+
+        var holiday = new HolidayRequest(account, from, to, requestedOn, request.IsMainHoliday);
+        var validation = HolidayRequestValidator.Validate(holiday, employment, entries, daysOff,
+            AccrualRules.BusinessEsbjerg, HolidayRequestRules.BusinessEsbjerg);
+
+        if (!validation.IsValid)
+        {
+            foreach (var error in validation.Errors)
+                ModelState.AddModelError("request", error.ToString());
+            return ValidationProblem(ModelState);
+        }
+
+        var hours = validation.Cost!.TotalHours;
+        var allocations = HolidayConsumption.Allocate(employment, account, from, hours, entries, AccrualRules.BusinessEsbjerg);
+        var now = time.GetUtcNow();
+        var comment = CleanComment(body.Comment);
+        var decidedBy = CurrentUserId();
+
+        await using (var tx = await db.BeginTransactionAsync())
+        {
+            var updated = await db.Requests
+                .Where(r => r.Id == id && r.Status == nameof(RequestStatus.Pending))
+                .Set(r => r.Status, nameof(RequestStatus.Approved))
+                .Set(r => r.Hours, hours)
+                .Set(r => r.DecidedBy, decidedBy)
+                .Set(r => r.DecidedAt, (DateTimeOffset?)now)
+                .Set(r => r.Comment, comment)
+                .UpdateAsync();
+
+            if (updated == 0)
+                return Conflict(new ProblemDetails { Title = "The request was decided by someone else in the meantime." });
+
+            foreach (var allocation in allocations)
+            {
+                await db.InsertAsync(new LedgerEntryEntity
+                {
+                    Id = Guid.NewGuid(),
+                    EmployeeId = request.EmployeeId,
+                    Account = request.Account,
+                    EarningYear = allocation.EarningYear,
+                    EntryDate = from,
+                    Type = nameof(LedgerEntryType.Usage),
+                    Hours = -allocation.Hours,
+                    RequestId = request.Id,
+                    CreatedAt = now,
+                });
+            }
+
+            await tx.CommitAsync();
+        }
+
+        request.Status = nameof(RequestStatus.Approved);
+        request.Hours = hours;
+        request.DecidedBy = decidedBy;
+        request.DecidedAt = now;
+        request.Comment = comment;
+
+        return HolidayRequestMapping.ToDto(request);
+    }
+
+    [HttpPost("{id:guid}/decline")]
+    [ProducesResponseType<HolidayRequestDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<HolidayRequestDto>> Decline(Guid id, DecideRequestBody body)
+    {
+        var now = time.GetUtcNow();
+        var comment = CleanComment(body.Comment);
+        var decidedBy = CurrentUserId();
+
+        var updated = await db.Requests
+            .Where(r => r.Id == id && r.Status == nameof(RequestStatus.Pending))
+            .Set(r => r.Status, nameof(RequestStatus.Declined))
+            .Set(r => r.DecidedBy, decidedBy)
+            .Set(r => r.DecidedAt, (DateTimeOffset?)now)
+            .Set(r => r.Comment, comment)
+            .UpdateAsync();
+
+        var request = await db.Requests.FirstOrDefaultAsync(r => r.Id == id);
+        if (request is null)
+            return NotFound();
+
+        if (updated == 0)
+            return Conflict(new ProblemDetails { Title = "Only pending requests can be approved or declined." });
+
+        return HolidayRequestMapping.ToDto(request);
+    }
+
+    private async Task<decimal> AvailableHoursAsync(RequestEntity request)
+    {
+        var employment = await db.LoadEmploymentAsync(request.EmployeeId);
+        if (employment is null)
+            return 0m;
+
+        var entries = await db.LoadLedgerAsync(request.EmployeeId);
+        var date = request.StartDate ?? DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        var available = HolidayBalance.Available(employment, Enum.Parse<HolidayAccount>(request.Account), date,
+                                                 entries, AccrualRules.BusinessEsbjerg);
+
+        return Math.Round(available, 2);
+    }
+
+    private Guid? CurrentUserId() =>
+        Guid.TryParse(User.FindFirst(AuthClaims.UserId)?.Value, out var id) ? id : null;
+
+    private static string? CleanComment(string? comment) =>
+        string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+}
