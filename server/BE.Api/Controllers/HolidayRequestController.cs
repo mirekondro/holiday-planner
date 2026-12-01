@@ -7,6 +7,7 @@ using LinqToDB;
 using LinqToDB.Async;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using static BE.Api.Contracts.HolidayRequestMapping;
 
 namespace BE.Api.Controllers;
 
@@ -149,11 +150,6 @@ public class HolidayRequestsController(AppDataConnection db, TimeProvider time) 
         Guid.TryParse(User.FindFirst(AuthClaims.EmployeeId)?.Value, out var id) ? id : null;
 
     private DateOnly Today() => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
-
-    private static HolidayRequestDto ToDto(RequestEntity r) =>
-        new(r.Id, r.EmployeeId, Enum.Parse<RequestType>(r.Type), Enum.Parse<HolidayAccount>(r.Account),
-            r.StartDate, r.EndDate, r.Hours, r.IsMainHoliday, Enum.Parse<RequestStatus>(r.Status),
-            r.CreatedAt, r.DecidedAt, r.Comment);
 
     private static HolidayRequestPreviewDto ToPreview(HolidayRequestValidation v) =>
         new(v.Cost?.TotalHours ?? 0m,
