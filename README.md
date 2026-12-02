@@ -54,7 +54,9 @@ In the cloud the same keys are environment variables: `Jwt__Key`, `Bootstrap__Sy
 
 ## GitHub Project progression
 ### Start (17 Nov 2026)
-![Board at the start](docs/board/First Kanban screenshot.png)
+![Board at the start](docs/board/01-start.png)
+### Halfway (1 Dec 2026)
+![Board halfway](docs/board/02-halfway.png)
 
 
 ## Sustainability (Lighthouse)
