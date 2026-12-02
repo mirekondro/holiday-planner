@@ -43,6 +43,10 @@ builder.Services.AddAuthorization(options => options.AddHolidayPlannerPolicies()
 var loginAttemptsPerMinute = builder.Configuration.GetValue("RateLimits:LoginPerMinute", RateLimits.DefaultLoginAttemptsPerMinute);
 builder.Services.AddRateLimiter(options => options.AddHolidayPlannerRateLimits(loginAttemptsPerMinute));
 
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+    policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+
 builder.Services.AddOpenApiDocument(c =>
 {
     c.Title = "Holiday Planner API";
@@ -64,6 +68,7 @@ await SystemOwnerBootstrapper.EnsureSystemOwnerAsync(app.Services, app.Configura
 app.UseOpenApi();
 app.UseSwaggerUi();
 app.UseHttpsRedirection();
+app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
