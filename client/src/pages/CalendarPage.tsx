@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { addMonths, daysOfMonth, formatYearMonth, parseYearMonth, toIsoDate } from '../features/calendar/calendarUtils.ts'
 import HolidayGrid from '../features/calendar/HolidayGrid.tsx'
-import { mockAbsences, mockEmployees } from '../features/calendar/mockData.ts'
+import { useCalendarData } from '../features/calendar/useCalendarData.ts'
 import { useDaysOff } from '../features/calendar/useDaysOff.ts'
 
 const monthFormat = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
@@ -15,6 +15,7 @@ export default function CalendarPage() {
   const shown = parseYearMonth(searchParams.get('month'), now)
 
   const daysOff = useDaysOff(shown.year)
+  const data = useCalendarData(shown)
   const days = daysOfMonth(shown, daysOff.days)
 
   const goTo = (delta: number) => setSearchParams({ month: formatYearMonth(addMonths(shown, delta)) })
@@ -38,7 +39,18 @@ export default function CalendarPage() {
 
       {daysOff.failed && <p className="placeholder">Could not load public holidays – they are not marked.</p>}
 
-      <HolidayGrid days={days} employees={mockEmployees} absences={mockAbsences} today={today} />
+      {data.status === 'loading' && <p>Loading…</p>}
+      {data.status === 'error' && (
+        <p role="alert" className="placeholder">
+          {data.message}
+        </p>
+      )}
+      {data.status === 'loaded' && (
+        <>
+          {data.employees.length === 0 && <p>Nobody is employed in this month.</p>}
+          <HolidayGrid days={days} employees={data.employees} absences={data.absences} today={today} />
+        </>
+      )}
 
       <ul className="calendar-legend">
         <li>

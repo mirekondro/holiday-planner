@@ -76,3 +76,16 @@ export function countAbsent(employees: CalendarEmployee[], absences: PlannedAbse
   if (!isWorkingDay(day)) return 0
   return employees.filter((e) => findAbsence(absences, e.id, day.date)).length
 }
+
+/** First and last ISO date of a month, e.g. for asking the API about that month. */
+export function monthRange({ year, month }: YearMonth): { from: string; to: string } {
+  const lastDay = new Date(year, month, 0).getDate()
+  return { from: toIsoDate(year, month, 1), to: toIsoDate(year, month, lastDay) }
+}
+
+/** Employees employed on at least one day between from and to (ISO dates), sorted by name. */
+export function employeesActiveIn(employees: CalendarEmployee[], from: string, to: string): CalendarEmployee[] {
+  return employees
+    .filter((e) => e.employmentStart <= to && (e.employmentEnd === null || e.employmentEnd >= from))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
