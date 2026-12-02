@@ -2,6 +2,12 @@
 
 ## Deployed links
 
+- Client: https://hp-mirekondro-web.fly.dev
+- API (Swagger): https://hp-mirekondro-api.fly.dev/swagger
+
+Hosting: Fly.io (API and client, region Frankfurt), Neon PostgreSQL (Frankfurt).
+Secrets (database connection string, JWT key, system owner credentials) are stored as Fly.io secrets and are not in the repository.
+
 ## Current state
 
 ## Authorization policies
