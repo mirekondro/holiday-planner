@@ -10,9 +10,77 @@
  * ---------------------------------------------------------------
  */
 
+export type HolidayRequestError =
+  | "EndBeforeStart"
+  | "NoWorkingDays"
+  | "TooShortNotice"
+  | "MainHolidayOutsideWindow"
+  | "InsufficientBalance"
+  | "ExceedsHolidayDebt"
+  | "NegativeOnAugust31";
+
 export type DayOffType = "PublicHoliday" | "CompanyDayOff";
 
 export type UserRole = "Employee" | "Accountant" | "SystemOwner";
+
+export type RequestStatus = "Pending" | "Approved" | "Declined" | "Withdrawn";
+
+export type HolidayAccount = "Weeks1to5" | "Week6";
+
+export type RequestType = "Holiday" | "Cancellation" | "Transfer";
+
+export interface RequestForApprovalDto {
+  request?: HolidayRequestDto;
+  employeeName?: string;
+  /** @format decimal */
+  availableHours?: number;
+}
+
+export interface HolidayRequestDto {
+  /** @format guid */
+  id?: string;
+  /** @format guid */
+  employeeId?: string;
+  type?: RequestType;
+  account?: HolidayAccount;
+  /** @format date */
+  from?: string | null;
+  /** @format date */
+  to?: string | null;
+  /** @format decimal */
+  hours?: number;
+  isMainHoliday?: boolean;
+  status?: RequestStatus;
+  /** @format date-time */
+  createdAt?: string;
+  /** @format date-time */
+  decidedAt?: string | null;
+  comment?: string | null;
+}
+
+export type ValidationProblemDetails = HttpValidationProblemDetails & {
+  errors?: Record<string, string[]>;
+  [key: string]: any;
+};
+
+export type HttpValidationProblemDetails = ProblemDetails & {
+  errors?: Record<string, string[]>;
+  [key: string]: any;
+};
+
+export interface ProblemDetails {
+  type?: string | null;
+  title?: string | null;
+  /** @format int32 */
+  status?: number | null;
+  detail?: string | null;
+  instance?: string | null;
+  [key: string]: any;
+}
+
+export interface DecideRequestBody {
+  comment?: string | null;
+}
 
 export interface LoginResponse {
   token?: string;
@@ -30,19 +98,22 @@ export interface CurrentUserDto {
   employeeId?: string | null;
 }
 
-export interface ProblemDetails {
-  type?: string | null;
-  title?: string | null;
-  /** @format int32 */
-  status?: number | null;
-  detail?: string | null;
-  instance?: string | null;
-  [key: string]: any;
-}
-
 export interface LoginRequest {
   email?: string;
   password?: string;
+}
+
+export interface CalendarAbsenceDto {
+  /** @format guid */
+  requestId?: string;
+  /** @format guid */
+  employeeId?: string;
+  /** @format date */
+  from?: string;
+  /** @format date */
+  to?: string;
+  account?: HolidayAccount;
+  status?: RequestStatus;
 }
 
 export interface DayOffDto {
@@ -53,16 +124,6 @@ export interface DayOffDto {
   name?: string;
   type?: DayOffType;
 }
-
-export type ValidationProblemDetails = HttpValidationProblemDetails & {
-  errors?: Record<string, string[]>;
-  [key: string]: any;
-};
-
-export type HttpValidationProblemDetails = ProblemDetails & {
-  errors?: Record<string, string[]>;
-  [key: string]: any;
-};
 
 export interface CreateDayOffRequest {
   /** @format date */
@@ -130,6 +191,29 @@ export interface AddWorkScheduleRequest {
   /** @format date */
   validFrom?: string | null;
   days?: ScheduleDayDto[];
+}
+
+export interface HolidayRequestPreviewDto {
+  /** @format decimal */
+  totalHours?: number;
+  days?: HolidayCostDayDto[];
+  errors?: HolidayRequestError[];
+}
+
+export interface HolidayCostDayDto {
+  /** @format date */
+  date?: string;
+  /** @format decimal */
+  hours?: number;
+}
+
+export interface CreateHolidayRequestRequest {
+  account?: HolidayAccount | null;
+  /** @format date */
+  from?: string | null;
+  /** @format date */
+  to?: string | null;
+  isMainHoliday?: boolean;
 }
 
 export interface UserDto {
@@ -418,6 +502,72 @@ export class Api<
     /**
      * No description
      *
+     * @tags Approvals
+     * @name ApprovalsPending
+     * @request GET:/api/approvals
+     * @secure
+     */
+    approvalsPending: (params: RequestParams = {}) =>
+      this.request<RequestForApprovalDto[], any>({
+        path: `/api/approvals`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Approvals
+     * @name ApprovalsApprove
+     * @request POST:/api/approvals/{id}/approve
+     * @secure
+     */
+    approvalsApprove: (
+      id: string,
+      data: DecideRequestBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        HolidayRequestDto,
+        ValidationProblemDetails | ProblemDetails
+      >({
+        path: `/api/approvals/${id}/approve`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: "application/json",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Approvals
+     * @name ApprovalsDecline
+     * @request POST:/api/approvals/{id}/decline
+     * @secure
+     */
+    approvalsDecline: (
+      id: string,
+      data: DecideRequestBody,
+      params: RequestParams = {},
+    ) =>
+      this.request<HolidayRequestDto, ProblemDetails>({
+        path: `/api/approvals/${id}/decline`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: "application/json",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
      * @tags Auth
      * @name AuthLogin
      * @request POST:/api/Auth/login
@@ -443,6 +593,30 @@ export class Api<
       this.request<CurrentUserDto, any>({
         path: `/api/Auth/me`,
         method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Calendar
+     * @name CalendarGetAbsences
+     * @request GET:/api/calendar/absences
+     */
+    calendarGetAbsences: (
+      query: {
+        /** @format date */
+        from: string;
+        /** @format date */
+        to: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<CalendarAbsenceDto[], ValidationProblemDetails>({
+        path: `/api/calendar/absences`,
+        method: "GET",
+        query: query,
         format: "json",
         ...params,
       }),
@@ -662,6 +836,90 @@ export class Api<
         body: data,
         secure: true,
         type: "application/json",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags HolidayRequests
+     * @name HolidayRequestsPreview
+     * @request POST:/api/holiday-requests/preview
+     * @secure
+     */
+    holidayRequestsPreview: (
+      data: CreateHolidayRequestRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        HolidayRequestPreviewDto,
+        ValidationProblemDetails | ProblemDetails
+      >({
+        path: `/api/holiday-requests/preview`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: "application/json",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags HolidayRequests
+     * @name HolidayRequestsCreate
+     * @request POST:/api/holiday-requests
+     * @secure
+     */
+    holidayRequestsCreate: (
+      data: CreateHolidayRequestRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        HolidayRequestDto,
+        ValidationProblemDetails | ProblemDetails
+      >({
+        path: `/api/holiday-requests`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: "application/json",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags HolidayRequests
+     * @name HolidayRequestsMine
+     * @request GET:/api/holiday-requests/mine
+     * @secure
+     */
+    holidayRequestsMine: (params: RequestParams = {}) =>
+      this.request<HolidayRequestDto[], ProblemDetails>({
+        path: `/api/holiday-requests/mine`,
+        method: "GET",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags HolidayRequests
+     * @name HolidayRequestsWithdraw
+     * @request POST:/api/holiday-requests/{id}/withdraw
+     * @secure
+     */
+    holidayRequestsWithdraw: (id: string, params: RequestParams = {}) =>
+      this.request<HolidayRequestDto, ProblemDetails>({
+        path: `/api/holiday-requests/${id}/withdraw`,
+        method: "POST",
+        secure: true,
         format: "json",
         ...params,
       }),

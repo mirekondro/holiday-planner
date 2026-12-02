@@ -4,20 +4,28 @@ import {
   countAbsent,
   daysOfMonth,
   findAbsence,
+  employeesActiveIn,
   isWorkingDay,
+  monthRange,
   parseYearMonth,
 } from './calendarUtils.ts'
 import type { CalendarEmployee, PlannedAbsence } from './types.ts'
 
-const anna: CalendarEmployee = { id: 'a', name: 'Anna' }
-const bo: CalendarEmployee = { id: 'b', name: 'Bo' }
+const person = (id: string, name: string, employmentStart = '2020-01-01', employmentEnd: string | null = null): CalendarEmployee => ({
+  id,
+  name,
+  employmentStart,
+  employmentEnd,
+})
+const anna = person('a', 'Anna')
+const bo = person('b', 'Bo')
 
 const absence = (employeeId: string, from: string, to: string): PlannedAbsence => ({
   id: `${employeeId}-${from}`,
   employeeId,
   from,
   to,
-  account: 'Weeks1To5',
+  account: 'Weeks1to5',
   status: 'Approved',
 })
 
@@ -86,5 +94,28 @@ describe('countAbsent', () => {
   it('returns 0 on weekends and non-working days', () => {
     expect(countAbsent([anna, bo], absences, days[5])).toBe(0) // Sun 6 Dec
     expect(countAbsent([anna, bo], absences, days[23])).toBe(0) // 24 Dec
+  })
+})
+
+describe('monthRange', () => {
+  it('gives the first and last day, including February in a leap year', () => {
+    expect(monthRange({ year: 2026, month: 11 })).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    expect(monthRange({ year: 2028, month: 2 })).toEqual({ from: '2028-02-01', to: '2028-02-29' })
+  })
+})
+
+describe('employeesActiveIn', () => {
+  const december = { from: '2026-12-01', to: '2026-12-31' }
+
+  it('keeps people employed on at least one day of the period, sorted by name', () => {
+    const people = [
+      person('1', 'Zoe'),
+      person('2', 'Adam', '2026-12-31'), // starts on the last day
+      person('3', 'Gone', '2020-01-01', '2026-11-30'), // left before
+      person('4', 'Future', '2027-01-01'), // starts after
+      person('5', 'Leaving', '2020-01-01', '2026-12-01'), // last day is the first day
+    ]
+
+    expect(employeesActiveIn(people, december.from, december.to).map((p) => p.name)).toEqual(['Adam', 'Leaving', 'Zoe'])
   })
 })

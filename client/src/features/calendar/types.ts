@@ -1,12 +1,14 @@
-// Shapes the calendar works with. When the API exists these will come from the
-// generated client (src/api/generated) instead of being defined here.
+// Shapes the calendar works with. useCalendarData maps the API responses into these, so the grid and
+// its pure helpers do not depend on the generated client (and are easy to unit test).
 
-export type HolidayAccount = 'Weeks1To5' | 'Week6'
+export type HolidayAccount = 'Weeks1to5' | 'Week6'
 export type AbsenceStatus = 'Approved' | 'Pending'
 
 export interface CalendarEmployee {
   id: string // GUID
   name: string
+  employmentStart: string // ISO date
+  employmentEnd: string | null // ISO date, last working day
 }
 
 export interface PlannedAbsence {

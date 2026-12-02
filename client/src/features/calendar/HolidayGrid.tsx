@@ -11,7 +11,7 @@ interface HolidayGridProps {
 
 const weekdayShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const accountLabel: Record<PlannedAbsence['account'], string> = {
-  Weeks1To5: 'Holiday (weeks 1–5)',
+  Weeks1to5: 'Holiday (weeks 1–5)',
   Week6: '6th holiday week',
 }
 
