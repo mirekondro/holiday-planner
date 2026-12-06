@@ -11,7 +11,8 @@
     "gen:api": "swagger-typescript-api generate -p http://localhost:5102/swagger/v1/swagger.json -o src/api/generated -n Api.ts --type-only-imports --enum-style=union --unwrap-response-data",
     "test": "vitest run",
     "e2e": "playwright test",
-    "e2e:ui": "playwright test --ui"
+    "e2e:ui": "playwright test --ui",
+    "seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -26,6 +27,7 @@
     "@vitejs/plugin-react": "^6.1.2",
     "oxlint": "^1.90.0",
     "swagger-typescript-api": "^13.14.0",
+    "tsx": "^4.23.15",
     "typescript": "~7.0.2",
     "vite": "^8.3.6",
     "vitest": "^5.1.1"
