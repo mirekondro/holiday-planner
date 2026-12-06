@@ -23,7 +23,7 @@
 
 .login-subtitle {
   margin: 0 0 16px;
-  opacity: 0.7;
+  color: var(--text); /* full colour, not faded: faded grey failed the WCAG contrast check */
 }
 
 .login-card label {
