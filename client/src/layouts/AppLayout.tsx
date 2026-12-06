@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { canAccess, pageRoles, type Role } from '../auth/access.ts'
 import { logout, useSession } from '../auth/useAuth.ts'
@@ -42,7 +43,10 @@ export default function AppLayout() {
         </button>
       </header>
       <main className="app-main">
-        <Outlet />
+        {/* Pages are loaded on demand (see router.tsx); this shows while the page's file downloads. */}
+        <Suspense fallback={<p>Loading…</p>}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

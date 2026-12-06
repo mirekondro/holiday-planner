@@ -27,8 +27,8 @@
 
 .holiday-grid .weekday {
   display: block;
-  font-size: 10px;
-  opacity: 0.7;
+  font-size: 11px;
+  color: var(--text);
 }
 
 /* Name column stays visible while scrolling horizontally */

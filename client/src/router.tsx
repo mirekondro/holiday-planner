@@ -1,17 +1,24 @@
+import { lazy } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { pageRoles } from './auth/access.ts'
 import RequireAuth, { HomeRedirect } from './auth/RequireAuth.tsx'
 import AppLayout from './layouts/AppLayout.tsx'
-import AdminPage from './pages/AdminPage.tsx'
-import ApprovalsPage from './pages/ApprovalsPage.tsx'
-import CalendarPage from './pages/CalendarPage.tsx'
-import EmployeeDetailPage from './pages/EmployeeDetailPage.tsx'
-import EmployeesPage from './pages/EmployeesPage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
-import MyHolidayPage from './pages/MyHolidayPage.tsx'
-import NewEmployeePage from './pages/NewEmployeePage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import { paths } from './paths.ts'
+
+// Code splitting (sustainability / Lighthouse): every page behind the login is its own JavaScript file,
+// downloaded only when someone opens it. The login page – the first thing everyone loads – stays in the
+// main bundle so it appears without an extra request. AppLayout shows a fallback while a page loads.
+// (Fast refresh does not matter for this file, so the lint rule about component-only files is off here.)
+/* oxlint-disable react/only-export-components */
+const AdminPage = lazy(() => import('./pages/AdminPage.tsx'))
+const ApprovalsPage = lazy(() => import('./pages/ApprovalsPage.tsx'))
+const CalendarPage = lazy(() => import('./pages/CalendarPage.tsx'))
+const EmployeeDetailPage = lazy(() => import('./pages/EmployeeDetailPage.tsx'))
+const EmployeesPage = lazy(() => import('./pages/EmployeesPage.tsx'))
+const MyHolidayPage = lazy(() => import('./pages/MyHolidayPage.tsx'))
+const NewEmployeePage = lazy(() => import('./pages/NewEmployeePage.tsx'))
 
 export const router = createBrowserRouter([
   // Login is outside the layout – no navigation before you are signed in.
