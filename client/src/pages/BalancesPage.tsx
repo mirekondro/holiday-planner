@@ -84,8 +84,8 @@ export default function BalancesPage() {
                 <tr>
                   <th scope="col">Employee</th>
                   <th scope="col">Hours / week</th>
-                  <th scope="col">Weeks 1–5</th>
-                  <th scope="col">6th week</th>
+                  <th scope="col">Holiday left: weeks 1–5</th>
+                  <th scope="col">Holiday left: 6th week</th>
                   <th scope="col">Pending</th>
                   <th scope="col">Needs attention</th>
                 </tr>
