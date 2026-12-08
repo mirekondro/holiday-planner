@@ -19,6 +19,8 @@ public static class Policies
 
     /// <summary>Work schedules may be edited by the accountant or the system owner, never by the employee.</summary>
     public const string ManageSchedules = nameof(ManageSchedules);
+    
+    public const string ViewAllBalances = nameof(ViewAllBalances);
 
     public static void AddHolidayPlannerPolicies(this Microsoft.AspNetCore.Authorization.AuthorizationOptions options)
     {
@@ -26,6 +28,7 @@ public static class Policies
         options.AddPolicy(Accountant, p => p.RequireRole(nameof(UserRole.Accountant)));
         options.AddPolicy(SystemOwner, p => p.RequireRole(nameof(UserRole.SystemOwner)));
         options.AddPolicy(ManageSchedules, p => p.RequireRole(nameof(UserRole.Accountant), nameof(UserRole.SystemOwner)));
+        options.AddPolicy(ViewAllBalances, p => p.RequireRole(nameof(UserRole.Accountant), nameof(UserRole.SystemOwner)));
 
         // Secure by default: every endpoint requires a logged-in user unless it says [AllowAnonymous].
         options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
