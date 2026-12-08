@@ -21,6 +21,8 @@ export type HolidayRequestError =
 
 export type DayOffType = "PublicHoliday" | "CompanyDayOff";
 
+export type BalanceWarningKind = "MustBeTakenSoon" | "PayoutSoon" | "Debt";
+
 export type UserRole = "Employee" | "Accountant" | "SystemOwner";
 
 export type RequestStatus = "Pending" | "Approved" | "Declined" | "Withdrawn";
@@ -101,6 +103,98 @@ export interface CurrentUserDto {
 export interface LoginRequest {
   email?: string;
   password?: string;
+}
+
+export interface EmployeeBalanceDto {
+  /** @format guid */
+  employeeId?: string;
+  /** @format date */
+  on?: string;
+  /** @format decimal */
+  weeklyHours?: number;
+  accounts?: AccountBalanceDto[];
+}
+
+export interface AccountBalanceDto {
+  account?: HolidayAccount;
+  /** @format decimal */
+  available?: number;
+  /** @format decimal */
+  notYetUsable?: number;
+  /** @format decimal */
+  pending?: number;
+  earningYears?: EarningYearBalanceDto[];
+}
+
+export interface EarningYearBalanceDto {
+  /** @format int32 */
+  earningYear?: number;
+  /** @format date */
+  earnedFrom?: string;
+  /** @format date */
+  earnedTo?: string;
+  /** @format date */
+  usableFrom?: string;
+  /** @format date */
+  expiresOn?: string;
+  /** @format decimal */
+  accrued?: number;
+  /** @format decimal */
+  ledger?: number;
+  /** @format decimal */
+  balance?: number;
+}
+
+export interface BalancePointDto {
+  /** @format date */
+  date?: string;
+  /** @format decimal */
+  weeks1to5?: number;
+  /** @format decimal */
+  week6?: number;
+}
+
+export interface BalanceOverviewDto {
+  /** @format date */
+  on?: string;
+  employees?: BalanceOverviewRowDto[];
+  /** @format decimal */
+  totalWeeks1to5Hours?: number;
+  /** @format decimal */
+  totalWeek6Hours?: number;
+  /** @format int32 */
+  totalPendingRequests?: number;
+}
+
+export interface BalanceOverviewRowDto {
+  /** @format guid */
+  employeeId?: string;
+  name?: string;
+  email?: string;
+  /** @format decimal */
+  weeklyHours?: number;
+  /** @format decimal */
+  weeks1to5Hours?: number;
+  /** @format decimal */
+  weeks1to5Days?: number | null;
+  /** @format decimal */
+  week6Hours?: number;
+  /** @format decimal */
+  week6Days?: number | null;
+  /** @format decimal */
+  pendingHours?: number;
+  /** @format int32 */
+  pendingRequests?: number;
+  warnings?: BalanceWarningDto[];
+}
+
+export interface BalanceWarningDto {
+  kind?: BalanceWarningKind;
+  account?: HolidayAccount;
+  /** @format date */
+  on?: string;
+  /** @format decimal */
+  hours?: number;
 }
 
 export interface CalendarAbsenceDto {
@@ -593,6 +687,144 @@ export class Api<
       this.request<CurrentUserDto, any>({
         path: `/api/Auth/me`,
         method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Balances
+     * @name BalancesMine
+     * @request GET:/api/balances/me
+     * @secure
+     */
+    balancesMine: (
+      query?: {
+        /** @format date */
+        on?: string | null;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<EmployeeBalanceDto, ProblemDetails>({
+        path: `/api/balances/me`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Balances
+     * @name BalancesMyProjection
+     * @request GET:/api/balances/me/projection
+     * @secure
+     */
+    balancesMyProjection: (
+      query?: {
+        /**
+         * @format int32
+         * @min 1
+         * @max 24
+         * @default 12
+         */
+        months?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BalancePointDto[],
+        ValidationProblemDetails | ProblemDetails
+      >({
+        path: `/api/balances/me/projection`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Balances
+     * @name BalancesOverview
+     * @request GET:/api/balances/overview
+     * @secure
+     */
+    balancesOverview: (
+      query?: {
+        /** @format date */
+        on?: string | null;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<BalanceOverviewDto, any>({
+        path: `/api/balances/overview`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Balances
+     * @name BalancesForEmployee
+     * @request GET:/api/balances/{employeeId}
+     * @secure
+     */
+    balancesForEmployee: (
+      employeeId: string,
+      query?: {
+        /** @format date */
+        on?: string | null;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<EmployeeBalanceDto, ProblemDetails>({
+        path: `/api/balances/${employeeId}`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Balances
+     * @name BalancesProjectionForEmployee
+     * @request GET:/api/balances/{employeeId}/projection
+     * @secure
+     */
+    balancesProjectionForEmployee: (
+      employeeId: string,
+      query?: {
+        /**
+         * @format int32
+         * @min 1
+         * @max 24
+         * @default 12
+         */
+        months?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BalancePointDto[],
+        ValidationProblemDetails | ProblemDetails
+      >({
+        path: `/api/balances/${employeeId}/projection`,
+        method: "GET",
+        query: query,
+        secure: true,
         format: "json",
         ...params,
       }),
