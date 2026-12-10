@@ -137,11 +137,17 @@ public class HolidayRequestsController(AppDataConnection db, TimeProvider time) 
     private Task<bool> OverlapsAsync(Guid employeeId, DateOnly from, DateOnly to)
     {
         var open = new[] { nameof(RequestStatus.Pending), nameof(RequestStatus.Approved) };
+        // Holiday taken back by an approved cancellation (e.g. by the employer) no longer blocks the dates.
+        var cancelled = db.Requests
+            .Where(c => c.Type == nameof(RequestType.Cancellation) && c.Status == nameof(RequestStatus.Approved)
+                        && c.RelatedRequestId != null)
+            .Select(c => c.RelatedRequestId!.Value);
 
         return db.Requests.AnyAsync(r =>
             r.EmployeeId == employeeId
             && r.Type == nameof(RequestType.Holiday)
             && open.Contains(r.Status)
+            && !cancelled.Contains(r.Id)
             && r.StartDate <= to
             && r.EndDate >= from);
     }

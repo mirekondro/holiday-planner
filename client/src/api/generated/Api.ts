@@ -287,6 +287,47 @@ export interface AddWorkScheduleRequest {
   days?: ScheduleDayDto[];
 }
 
+export interface CancellableHolidayDto {
+  /** @format guid */
+  holidayRequestId?: string;
+  account?: HolidayAccount;
+  /** @format date */
+  from?: string;
+  /** @format date */
+  to?: string;
+  /** @format decimal */
+  hours?: number;
+  isMainHoliday?: boolean;
+}
+
+export interface EmployerCancellationDto {
+  /** @format guid */
+  cancellationId?: string;
+  /** @format guid */
+  holidayRequestId?: string;
+  /** @format guid */
+  employeeId?: string;
+  account?: HolidayAccount;
+  /** @format date */
+  from?: string;
+  /** @format date */
+  to?: string;
+  /** @format decimal */
+  returnedHours?: number;
+  reason?: string;
+  lossNote?: string | null;
+  /** @format date-time */
+  cancelledAt?: string;
+}
+
+export interface EmployerCancellationRequest {
+  /** @format guid */
+  holidayRequestId?: string | null;
+  reason?: string;
+  lossNote?: string | null;
+  forceMajeure?: boolean;
+}
+
 export interface HolidayRequestPreviewDto {
   /** @format decimal */
   totalHours?: number;
@@ -1064,6 +1105,79 @@ export class Api<
         ValidationProblemDetails | ProblemDetails
       >({
         path: `/api/Employees/${id}/schedules`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: "application/json",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags EmployerCancellations
+     * @name EmployerCancellationsCancellable
+     * @request GET:/api/employer-cancellations/cancellable
+     * @secure
+     */
+    employerCancellationsCancellable: (
+      query?: {
+        /** @format guid */
+        employeeId?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<CancellableHolidayDto[], any>({
+        path: `/api/employer-cancellations/cancellable`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags EmployerCancellations
+     * @name EmployerCancellationsList
+     * @request GET:/api/employer-cancellations
+     * @secure
+     */
+    employerCancellationsList: (
+      query?: {
+        /** @format guid */
+        employeeId?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<EmployerCancellationDto[], any>({
+        path: `/api/employer-cancellations`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags EmployerCancellations
+     * @name EmployerCancellationsCreate
+     * @request POST:/api/employer-cancellations
+     * @secure
+     */
+    employerCancellationsCreate: (
+      data: EmployerCancellationRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        EmployerCancellationDto,
+        ValidationProblemDetails | ProblemDetails
+      >({
+        path: `/api/employer-cancellations`,
         method: "POST",
         body: data,
         secure: true,

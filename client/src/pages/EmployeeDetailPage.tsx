@@ -7,6 +7,7 @@ import { canAccess, pageRoles } from '../auth/access.ts'
 import { useSession } from '../auth/useAuth.ts'
 import { formatDate, fullName, isActive, todayIso } from '../features/employees/employee.ts'
 import { CreateLoginForm, DeactivateForm, EditEmployeeForm } from '../features/employees/EmployeeAdminForms.tsx'
+import EmployerCancellation from '../features/employees/EmployerCancellation.tsx'
 import '../features/employees/employees.css'
 import { ChangeScheduleForm, ScheduleHistoryTable } from '../features/employees/ScheduleHistory.tsx'
 import { paths } from '../paths.ts'
@@ -23,6 +24,7 @@ export default function EmployeeDetailPage() {
   const isOwner = role !== undefined && canAccess(role, pageRoles.manageEmployees)
   const canManageSchedules = role !== undefined && canAccess(role, pageRoles.manageSchedules)
   const canSeeSchedule = canManageSchedules || session?.user.employeeId === employeeId
+  const isAccountant = role !== undefined && canAccess(role, pageRoles.approvals)
 
   const [employee, setEmployee] = useState<Load<EmployeeDto>>({ status: 'loading' })
   const [schedules, setSchedules] = useState<WorkSchedulePeriodDto[] | null>(null)
@@ -123,6 +125,13 @@ export default function EmployeeDetailPage() {
               />
             </>
           )}
+        </div>
+      )}
+
+      {isAccountant && (
+        <div className="card">
+          <h2>Cancel approved holiday</h2>
+          <EmployerCancellation employeeId={employeeId} />
         </div>
       )}
 
