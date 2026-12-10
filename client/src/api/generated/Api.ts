@@ -21,6 +21,8 @@ export type HolidayRequestError =
 
 export type DayOffType = "PublicHoliday" | "CompanyDayOff";
 
+export type BalanceWarningKind = "MustBeTakenSoon" | "PayoutSoon" | "Debt";
+
 export type UserRole = "Employee" | "Accountant" | "SystemOwner";
 
 export type RequestStatus = "Pending" | "Approved" | "Declined" | "Withdrawn";
@@ -150,6 +152,49 @@ export interface BalancePointDto {
   weeks1to5?: number;
   /** @format decimal */
   week6?: number;
+}
+
+export interface BalanceOverviewDto {
+  /** @format date */
+  on?: string;
+  employees?: BalanceOverviewRowDto[];
+  /** @format decimal */
+  totalWeeks1to5Hours?: number;
+  /** @format decimal */
+  totalWeek6Hours?: number;
+  /** @format int32 */
+  totalPendingRequests?: number;
+}
+
+export interface BalanceOverviewRowDto {
+  /** @format guid */
+  employeeId?: string;
+  name?: string;
+  email?: string;
+  /** @format decimal */
+  weeklyHours?: number;
+  /** @format decimal */
+  weeks1to5Hours?: number;
+  /** @format decimal */
+  weeks1to5Days?: number | null;
+  /** @format decimal */
+  week6Hours?: number;
+  /** @format decimal */
+  week6Days?: number | null;
+  /** @format decimal */
+  pendingHours?: number;
+  /** @format int32 */
+  pendingRequests?: number;
+  warnings?: BalanceWarningDto[];
+}
+
+export interface BalanceWarningDto {
+  kind?: BalanceWarningKind;
+  account?: HolidayAccount;
+  /** @format date */
+  on?: string;
+  /** @format decimal */
+  hours?: number;
 }
 
 export interface CalendarAbsenceDto {
@@ -695,6 +740,30 @@ export class Api<
         ValidationProblemDetails | ProblemDetails
       >({
         path: `/api/balances/me/projection`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Balances
+     * @name BalancesOverview
+     * @request GET:/api/balances/overview
+     * @secure
+     */
+    balancesOverview: (
+      query?: {
+        /** @format date */
+        on?: string | null;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<BalanceOverviewDto, any>({
+        path: `/api/balances/overview`,
         method: "GET",
         query: query,
         secure: true,

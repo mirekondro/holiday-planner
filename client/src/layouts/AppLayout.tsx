@@ -9,6 +9,7 @@ const navItems: { to: string; label: string; roles: readonly Role[] }[] = [
   { to: paths.myHoliday, label: 'My holiday', roles: pageRoles.myHoliday },
   { to: paths.calendar, label: 'Calendar', roles: pageRoles.calendar },
   { to: paths.approvals, label: 'Approvals', roles: pageRoles.approvals },
+  { to: paths.balances, label: 'Balances', roles: pageRoles.balances },
   { to: paths.employees, label: 'Employees', roles: pageRoles.employees },
   { to: paths.admin, label: 'Admin', roles: pageRoles.admin },
 ]
