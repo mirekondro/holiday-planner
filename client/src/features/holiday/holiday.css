@@ -1,0 +1,75 @@
+.balance-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+}
+
+.balance-main {
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--text-h);
+    margin: 0 0 12px;
+}
+
+.balance-years {
+    margin-top: 12px;
+}
+
+.form .checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 400;
+}
+
+.preview {
+    margin: 12px 0;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.preview p {
+    margin: 0;
+}
+
+.projection {
+    margin: 0;
+}
+
+.projection svg {
+    width: 100%;
+    height: auto;
+}
+
+.projection text {
+    font-size: 11px;
+    fill: var(--text);
+}
+
+.projection .bar.weeks,
+.legend-swatch.weeks {
+    fill: var(--accent);
+    background: var(--accent);
+}
+
+.projection .bar.week6,
+.legend-swatch.week6 {
+    fill: var(--week6);
+    background: var(--week6);
+}
+
+.legend {
+    display: flex;
+    gap: 16px;
+    font-size: 14px;
+}
+
+.legend-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    vertical-align: -1px;
+    margin-right: 4px;
+}
