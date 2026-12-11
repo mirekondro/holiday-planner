@@ -15,4 +15,7 @@ public class LedgerEntryEntity
     [Column("request_id")] public Guid? RequestId { get; set; }
     [Column("note")] public string? Note { get; set; }
     [Column("created_at"), NotNull] public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>The illness registration that created an 'ObstacleReturn' entry, see 0008_holiday_obstacle.sql.</summary>
+    [Column("obstacle_id")] public Guid? ObstacleId { get; set; }
 }

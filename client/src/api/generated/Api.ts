@@ -19,6 +19,8 @@ export type HolidayRequestError =
   | "ExceedsHolidayDebt"
   | "NegativeOnAugust31";
 
+export type HolidayObstacleKind = "IllBeforeStart" | "IllDuring";
+
 export type DayOffType = "PublicHoliday" | "CompanyDayOff";
 
 export type UserRole = "Employee" | "Accountant" | "SystemOwner";
@@ -281,6 +283,67 @@ export interface EmployerCancellationRequest {
   reason?: string;
   lossNote?: string | null;
   forceMajeure?: boolean;
+}
+
+export interface ObstacleHolidayDto {
+  /** @format guid */
+  holidayRequestId?: string;
+  account?: HolidayAccount;
+  /** @format date */
+  from?: string;
+  /** @format date */
+  to?: string;
+  /** @format decimal */
+  hours?: number;
+  isMainHoliday?: boolean;
+}
+
+export interface HolidayObstacleDto {
+  /** @format guid */
+  id?: string;
+  /** @format guid */
+  holidayRequestId?: string;
+  /** @format guid */
+  employeeId?: string;
+  account?: HolidayAccount;
+  /** @format date */
+  holidayFrom?: string;
+  /** @format date */
+  holidayTo?: string;
+  kind?: HolidayObstacleKind;
+  /** @format date */
+  sickFrom?: string;
+  /** @format date */
+  sickTo?: string;
+  documentationReceived?: boolean;
+  /** @format int32 */
+  waitingDays?: number;
+  /** @format decimal */
+  returnedHours?: number;
+  note?: string | null;
+  days?: HolidayObstacleDayDto[];
+  /** @format date-time */
+  registeredAt?: string;
+}
+
+export interface HolidayObstacleDayDto {
+  /** @format date */
+  date?: string;
+  /** @format decimal */
+  hours?: number;
+  replaced?: boolean;
+}
+
+export interface HolidayObstacleRequest {
+  /** @format guid */
+  holidayRequestId?: string | null;
+  /** @format date */
+  sickFrom?: string | null;
+  /** @format date */
+  sickTo?: string | null;
+  documentationReceived?: boolean;
+  week6SpecialCase?: boolean;
+  note?: string | null;
 }
 
 export interface HolidayRequestPreviewDto {
@@ -1109,6 +1172,79 @@ export class Api<
         ValidationProblemDetails | ProblemDetails
       >({
         path: `/api/employer-cancellations`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: "application/json",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags HolidayObstacles
+     * @name HolidayObstaclesEligible
+     * @request GET:/api/holiday-obstacles/eligible
+     * @secure
+     */
+    holidayObstaclesEligible: (
+      query?: {
+        /** @format guid */
+        employeeId?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<ObstacleHolidayDto[], any>({
+        path: `/api/holiday-obstacles/eligible`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags HolidayObstacles
+     * @name HolidayObstaclesList
+     * @request GET:/api/holiday-obstacles
+     * @secure
+     */
+    holidayObstaclesList: (
+      query?: {
+        /** @format guid */
+        employeeId?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<HolidayObstacleDto[], any>({
+        path: `/api/holiday-obstacles`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags HolidayObstacles
+     * @name HolidayObstaclesCreate
+     * @request POST:/api/holiday-obstacles
+     * @secure
+     */
+    holidayObstaclesCreate: (
+      data: HolidayObstacleRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        HolidayObstacleDto,
+        ValidationProblemDetails | ProblemDetails
+      >({
+        path: `/api/holiday-obstacles`,
         method: "POST",
         body: data,
         secure: true,
