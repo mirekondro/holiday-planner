@@ -450,6 +450,28 @@ export interface AddRuleValueRequest {
   validFrom?: string | null;
 }
 
+export interface RulePresetsDto {
+  currentPresetId?: string | null;
+  presets?: RulePresetDto[];
+}
+
+export interface RulePresetDto {
+  id?: string;
+  name?: string;
+  values?: RulePresetValueDto[];
+}
+
+export interface RulePresetValueDto {
+  key?: RuleKey;
+  /** @format decimal */
+  value?: number;
+}
+
+export interface ApplyPresetRequest {
+  /** @format date */
+  validFrom?: string | null;
+}
+
 export interface UserDto {
   /** @format guid */
   id?: string;
@@ -1489,6 +1511,44 @@ export class Api<
         path: `/api/rules/${id}`,
         method: "DELETE",
         secure: true,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Rules
+     * @name RulesPresets
+     * @request GET:/api/rules/presets
+     */
+    rulesPresets: (params: RequestParams = {}) =>
+      this.request<RulePresetsDto, any>({
+        path: `/api/rules/presets`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Rules
+     * @name RulesApplyPreset
+     * @request POST:/api/rules/presets/{id}/apply
+     * @secure
+     */
+    rulesApplyPreset: (
+      id: string,
+      data: ApplyPresetRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<RuleDto[], ValidationProblemDetails | ProblemDetails>({
+        path: `/api/rules/presets/${id}/apply`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: "application/json",
+        format: "json",
         ...params,
       }),
 
