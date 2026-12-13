@@ -194,3 +194,17 @@
   display: flex;
   gap: 8px;
 }
+
+.date-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.form .hint {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-bg);
+  border-radius: 4px;
+}

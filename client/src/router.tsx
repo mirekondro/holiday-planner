@@ -14,6 +14,7 @@ import { paths } from './paths.ts'
 /* oxlint-disable react/only-export-components */
 const AdminPage = lazy(() => import('./pages/AdminPage.tsx'))
 const ApprovalsPage = lazy(() => import('./pages/ApprovalsPage.tsx'))
+const BalancesPage = lazy(() => import('./pages/BalancesPage.tsx'))
 const CalendarPage = lazy(() => import('./pages/CalendarPage.tsx'))
 const EmployeeDetailPage = lazy(() => import('./pages/EmployeeDetailPage.tsx'))
 const EmployeesPage = lazy(() => import('./pages/EmployeesPage.tsx'))
@@ -58,6 +59,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth roles={pageRoles.approvals}>
             <ApprovalsPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: 'balances',
+        element: (
+          <RequireAuth roles={pageRoles.balances}>
+            <BalancesPage />
           </RequireAuth>
         ),
       },

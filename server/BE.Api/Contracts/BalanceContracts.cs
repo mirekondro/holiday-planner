@@ -12,6 +12,29 @@ public record EmployeeBalanceDto(Guid EmployeeId, DateOnly On, decimal WeeklyHou
 
 public record BalancePointDto(DateOnly Date, decimal Weeks1to5, decimal Week6);
 
+public record BalanceWarningDto(BalanceWarningKind Kind, HolidayAccount Account, DateOnly On, decimal Hours);
+
+/// <summary>One employee in the accounting overview. Days = hours / the employee's average day (weekly hours / 5).</summary>
+public record BalanceOverviewRowDto(
+    Guid EmployeeId,
+    string Name,
+    string Email,
+    decimal WeeklyHours,
+    decimal Weeks1to5Hours,
+    decimal? Weeks1to5Days,
+    decimal Week6Hours,
+    decimal? Week6Days,
+    decimal PendingHours,
+    int PendingRequests,
+    List<BalanceWarningDto> Warnings);
+
+public record BalanceOverviewDto(
+    DateOnly On,
+    List<BalanceOverviewRowDto> Employees,
+    decimal TotalWeeks1to5Hours,
+    decimal TotalWeek6Hours,
+    int TotalPendingRequests);
+
 public static class BalanceMapping
 {
     public static AccountBalanceDto ToDto(AccountBalance balance, decimal pending) =>
