@@ -20,4 +20,10 @@ public class RequestEntity
     [Column("decided_by")] public Guid? DecidedBy { get; set; }
     [Column("decided_at")] public DateTimeOffset? DecidedAt { get; set; }
     [Column("comment")] public string? Comment { get; set; }
+
+    /// <summary>True for a cancellation the employer (accountant) made, see 0007_employer_cancellation.sql.</summary>
+    [Column("initiated_by_employer"), NotNull] public bool InitiatedByEmployer { get; set; }
+
+    /// <summary>The employee's financial loss the employer has to cover (described, not an amount – money is payroll's job).</summary>
+    [Column("loss_note")] public string? LossNote { get; set; }
 }
