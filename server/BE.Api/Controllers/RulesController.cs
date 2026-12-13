@@ -87,6 +87,69 @@ public class RulesController(AppDataConnection db, TimeProvider time) : Controll
         return NoContent();
     }
 
+    [HttpGet("presets")]
+    [ProducesResponseType<RulePresetsDto>(StatusCodes.Status200OK)]
+    public async Task<RulePresetsDto> Presets()
+    {
+        var values = await db.LoadRuleValuesAsync();
+
+        return new RulePresetsDto(
+            RulePresets.Matching(values, Today()),
+            RulePresets.All
+                .Select(p => new RulePresetDto(p.Id, p.Name,
+                    p.Values.Select(v => new RulePresetValueDto(v.Key, v.Value)).ToList()))
+                .ToList());
+    }
+
+    [HttpPost("presets/{id}/apply")]
+    [Authorize(Policy = Policies.SystemOwner)]
+    [ProducesResponseType<List<RuleDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<List<RuleDto>>> ApplyPreset(string id, ApplyPresetRequest body)
+    {
+        var preset = RulePresets.Find(id);
+        if (preset is null)
+            return NotFound();
+
+        var validFrom = body.ValidFrom!.Value;
+        var errors = preset.Values
+            .SelectMany(v => RuleBook.Validate(v.Key, v.Value, validFrom, Today()))
+            .Distinct()
+            .ToList();
+        if (errors.Count > 0)
+        {
+            foreach (var error in errors)
+                ModelState.AddModelError("rule", error.ToString());
+            return ValidationProblem(ModelState);
+        }
+
+        var now = time.GetUtcNow();
+        var createdBy = CurrentUserId();
+
+        await using (var tx = await db.BeginTransactionAsync())
+        {
+            await db.RuleParameters.Where(r => r.ValidFrom == validFrom).DeleteAsync();
+
+            foreach (var (key, value) in preset.Values)
+            {
+                await db.InsertAsync(new RuleParameterEntity
+                {
+                    Id = Guid.NewGuid(),
+                    Name = key.ToString(),
+                    Value = value,
+                    ValidFrom = validFrom,
+                    CreatedBy = createdBy,
+                    CreatedAt = now,
+                });
+            }
+
+            await tx.CommitAsync();
+        }
+
+        return await GetAll();
+    }
+
     private Guid? CurrentUserId() =>
         Guid.TryParse(User.FindFirst(AuthClaims.UserId)?.Value, out var id) ? id : null;
 
