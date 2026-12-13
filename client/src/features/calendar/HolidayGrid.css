@@ -50,7 +50,7 @@
 
 .holiday-grid thead .today {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .holiday-grid .absence {

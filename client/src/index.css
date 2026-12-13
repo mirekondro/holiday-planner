@@ -5,6 +5,8 @@
   --border: #e5e4e7;
   --accent: #6d28d9;
   --accent-bg: rgba(109, 40, 217, 0.1);
+  /* text on an --accent background (buttons) – must keep 4.5:1 contrast in both themes */
+  --on-accent: #fff;
   --off-bg: #eceaef;
   --holiday: #2f8f6b;
   --week6: #2563eb;
@@ -28,6 +30,7 @@
     --border: #2e303a;
     --accent: #c084fc;
     --accent-bg: rgba(192, 132, 252, 0.15);
+    --on-accent: #16171d;
     --off-bg: #23242c;
     --holiday: #2f8f6b;
     --week6: #3b6fd8;
@@ -62,6 +65,26 @@ h1 {
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
+}
+
+.calendar-toolbar button {
+  font: inherit;
+  font-weight: 600;
+  padding: 6px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.calendar-toolbar button:hover {
+  background: var(--accent-bg);
+}
+
+.calendar-toolbar button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .calendar-toolbar h2 {
