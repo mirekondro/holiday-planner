@@ -1,5 +1,6 @@
 using BE.Domain.Employees;
 using BE.Domain.Holiday;
+using BE.Domain.Rules;
 using LinqToDB;
 using LinqToDB.Async;
 
@@ -41,4 +42,16 @@ public static class HolidayQueries
         var days = await db.DaysOff.Where(d => d.Day >= from && d.Day <= to).Select(d => d.Day).ToListAsync();
         return days.ToHashSet();
     }
+
+    public static async Task<List<RuleValue>> LoadRuleValuesAsync(this AppDataConnection db)
+    {
+        var rows = await db.RuleParameters.ToListAsync();
+        return rows.Select(r => new RuleValue(Enum.Parse<RuleKey>(r.Name), r.Value, r.ValidFrom)).ToList();
+    }
+
+    public static async Task<AccrualRules> LoadAccrualRulesAsync(this AppDataConnection db) =>
+        RuleBook.Accrual(await db.LoadRuleValuesAsync());
+
+    public static async Task<HolidayRequestRules> LoadRequestRulesAsync(this AppDataConnection db, DateOnly date) =>
+        RuleBook.Requests(await db.LoadRuleValuesAsync(), date);
 }

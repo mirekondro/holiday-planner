@@ -15,4 +15,5 @@ public class AppDataConnection(DataOptions<AppDataConnection> options) : DataCon
     public ITable<LedgerEntryEntity> LedgerEntries => this.GetTable<LedgerEntryEntity>();
     public ITable<HolidayObstacleEntity> HolidayObstacles => this.GetTable<HolidayObstacleEntity>();
     public ITable<HolidayObstacleDayEntity> HolidayObstacleDays => this.GetTable<HolidayObstacleDayEntity>();
+    public ITable<RuleParameterEntity> RuleParameters => this.GetTable<RuleParameterEntity>();
 }

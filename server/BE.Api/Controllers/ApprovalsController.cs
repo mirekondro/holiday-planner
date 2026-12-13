@@ -67,9 +67,10 @@ public class ApprovalsController(AppDataConnection db, TimeProvider time) : Cont
         var daysOff = await db.LoadDaysOffAsync(from, to);
         var requestedOn = DateOnly.FromDateTime(request.CreatedAt.LocalDateTime);
 
+        var accrualRules = await db.LoadAccrualRulesAsync();
         var holiday = new HolidayRequest(account, from, to, requestedOn, request.IsMainHoliday);
         var validation = HolidayRequestValidator.Validate(holiday, employment, entries, daysOff,
-            AccrualRules.BusinessEsbjerg, HolidayRequestRules.BusinessEsbjerg);
+            accrualRules, await db.LoadRequestRulesAsync(from));
 
         if (!validation.IsValid)
         {
@@ -79,7 +80,7 @@ public class ApprovalsController(AppDataConnection db, TimeProvider time) : Cont
         }
 
         var hours = validation.Cost!.TotalHours;
-        var allocations = HolidayConsumption.Allocate(employment, account, from, hours, entries, AccrualRules.BusinessEsbjerg);
+        var allocations = HolidayConsumption.Allocate(employment, account, from, hours, entries, accrualRules);
         var now = time.GetUtcNow();
         var comment = CleanComment(body.Comment);
         var decidedBy = CurrentUserId();
@@ -163,7 +164,7 @@ public class ApprovalsController(AppDataConnection db, TimeProvider time) : Cont
         var entries = await db.LoadLedgerAsync(request.EmployeeId);
         var date = request.StartDate ?? DateOnly.FromDateTime(time.GetLocalNow().DateTime);
         var available = HolidayBalance.Available(employment, Enum.Parse<HolidayAccount>(request.Account), date,
-                                                 entries, AccrualRules.BusinessEsbjerg);
+                                                 entries, await db.LoadAccrualRulesAsync());
 
         return Math.Round(available, 2);
     }

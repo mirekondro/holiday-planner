@@ -10,6 +10,16 @@
  * ---------------------------------------------------------------
  */
 
+export type RuleKey =
+  | "FullTimeWeeklyHours"
+  | "Weeks1to5HoursPerYear"
+  | "Week6HoursPerYear"
+  | "MainHolidayNoticeMonths"
+  | "OtherHolidayNoticeMonths"
+  | "MainHolidayFirstMonth"
+  | "MainHolidayLastMonth"
+  | "MaxHolidayDebtWeeks";
+
 export type HolidayRequestError =
   | "EndBeforeStart"
   | "NoWorkingDays"
@@ -412,6 +422,32 @@ export interface CreateHolidayRequestRequest {
   /** @format date */
   to?: string | null;
   isMainHoliday?: boolean;
+}
+
+export interface RuleDto {
+  key?: RuleKey;
+  /** @format decimal */
+  currentValue?: number;
+  /** @format decimal */
+  defaultValue?: number;
+  changes?: RuleChangeDto[];
+}
+
+export interface RuleChangeDto {
+  /** @format guid */
+  id?: string;
+  /** @format decimal */
+  value?: number;
+  /** @format date */
+  validFrom?: string;
+}
+
+export interface AddRuleValueRequest {
+  key?: RuleKey | null;
+  /** @format decimal */
+  value?: number | null;
+  /** @format date */
+  validFrom?: string | null;
 }
 
 export interface UserDto {
@@ -1403,6 +1439,56 @@ export class Api<
         method: "POST",
         secure: true,
         format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Rules
+     * @name RulesGetAll
+     * @request GET:/api/rules
+     */
+    rulesGetAll: (params: RequestParams = {}) =>
+      this.request<RuleDto[], any>({
+        path: `/api/rules`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Rules
+     * @name RulesAdd
+     * @request POST:/api/rules
+     * @secure
+     */
+    rulesAdd: (data: AddRuleValueRequest, params: RequestParams = {}) =>
+      this.request<RuleChangeDto, ValidationProblemDetails | ProblemDetails>({
+        path: `/api/rules`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: "application/json",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Rules
+     * @name RulesRemove
+     * @request DELETE:/api/rules/{id}
+     * @secure
+     */
+    rulesRemove: (id: string, params: RequestParams = {}) =>
+      this.request<void, ProblemDetails>({
+        path: `/api/rules/${id}`,
+        method: "DELETE",
+        secure: true,
         ...params,
       }),
 
