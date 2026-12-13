@@ -129,7 +129,7 @@ public class HolidayRequestsController(AppDataConnection db, TimeProvider time) 
         var daysOff = await db.LoadDaysOffAsync(request.From, request.To);
 
         var validation = HolidayRequestValidator.Validate(request, employment, entries, daysOff,
-            AccrualRules.BusinessEsbjerg, HolidayRequestRules.BusinessEsbjerg);
+            await db.LoadAccrualRulesAsync(), await db.LoadRequestRulesAsync(request.From));
 
         return (request, validation);
     }

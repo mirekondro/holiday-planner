@@ -9,6 +9,8 @@ public static class Accrual
     public static decimal Accrued(Employment employment, HolidayAccount account, int earningYear,
                                   DateOnly asOf, AccrualRules rules)
     {
+        rules = rules.ForEarningYear(account, earningYear);
+        
         var fullTimeMonthlyHours = rules.HoursPerYear(account) / 12m;
 
         var earningEnd = HolidayYear.EarningEnd(account, earningYear);

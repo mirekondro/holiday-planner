@@ -70,6 +70,7 @@ public class BalancesController(AppDataConnection db, TimeProvider time) : Contr
             .CountBy(id => id)
             .ToDictionary(p => p.Key, p => p.Value);
 
+        var accrualRules = await db.LoadAccrualRulesAsync();
         var rows = new List<BalanceOverviewRowDto>();
         foreach (var employee in employees)
         {
@@ -83,8 +84,8 @@ public class BalancesController(AppDataConnection db, TimeProvider time) : Contr
                             && r.Type == nameof(RequestType.Holiday))
                 .SumAsync(r => (decimal?)r.Hours) ?? 0m;
 
-            var weeks1to5 = HolidayBalanceReport.For(employment, HolidayAccount.Weeks1to5, date, entries, AccrualRules.BusinessEsbjerg);
-            var week6 = HolidayBalanceReport.For(employment, HolidayAccount.Week6, date, entries, AccrualRules.BusinessEsbjerg);
+            var weeks1to5 = HolidayBalanceReport.For(employment, HolidayAccount.Weeks1to5, date, entries, accrualRules);
+            var week6 = HolidayBalanceReport.For(employment, HolidayAccount.Week6, date, entries, accrualRules);
             var weeklyHours = employment.ScheduleOn(date)?.WeeklyHours ?? 0m;
             decimal? Days(decimal hours) => weeklyHours > 0 ? Math.Round(hours / (weeklyHours / 5m), 2) : null;
 
@@ -152,6 +153,7 @@ public class BalancesController(AppDataConnection db, TimeProvider time) : Contr
 
         var date = on ?? Today();
         var entries = await db.LoadLedgerAsync(employeeId);
+        var accrualRules = await db.LoadAccrualRulesAsync();
         var pending = await db.Requests
             .Where(r => r.EmployeeId == employeeId
                         && r.Status == nameof(RequestStatus.Pending)
@@ -160,7 +162,7 @@ public class BalancesController(AppDataConnection db, TimeProvider time) : Contr
 
         var accounts = Accounts
             .Select(account => BalanceMapping.ToDto(
-                HolidayBalanceReport.For(employment, account, date, entries, AccrualRules.BusinessEsbjerg),
+                HolidayBalanceReport.For(employment, account, date, entries, accrualRules),
                 pending.Where(r => r.Account == account.ToString()).Sum(r => r.Hours)))
             .ToList();
 
@@ -175,7 +177,7 @@ public class BalancesController(AppDataConnection db, TimeProvider time) : Contr
 
         var entries = await db.LoadLedgerAsync(employeeId);
 
-        return HolidayBalanceReport.Projection(employment, Today(), months, entries, AccrualRules.BusinessEsbjerg)
+        return HolidayBalanceReport.Projection(employment, Today(), months, entries, await db.LoadAccrualRulesAsync())
             .Select(BalanceMapping.ToDto)
             .ToList();
     }
