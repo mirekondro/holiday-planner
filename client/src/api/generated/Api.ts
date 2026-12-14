@@ -72,6 +72,8 @@ export interface HolidayRequestDto {
   comment?: string | null;
   /** @format guid */
   relatedRequestId?: string | null;
+  /** @format int32 */
+  earningYear?: number | null;
 }
 
 export type ValidationProblemDetails = HttpValidationProblemDetails & {
@@ -424,6 +426,12 @@ export interface CreateHolidayRequestRequest {
   /** @format date */
   to?: string | null;
   isMainHoliday?: boolean;
+}
+
+export interface CreateTransferRequest {
+  account?: HolidayAccount | null;
+  /** @format decimal */
+  hours?: number | null;
 }
 
 export interface RuleDto {
@@ -1482,6 +1490,31 @@ export class Api<
         path: `/api/holiday-requests/${id}/cancel`,
         method: "POST",
         secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags HolidayRequests
+     * @name HolidayRequestsTransfer
+     * @request POST:/api/holiday-requests/transfers
+     * @secure
+     */
+    holidayRequestsTransfer: (
+      data: CreateTransferRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        HolidayRequestDto,
+        ValidationProblemDetails | ProblemDetails
+      >({
+        path: `/api/holiday-requests/transfers`,
+        method: "POST",
+        body: data,
+        secure: true,
+        type: "application/json",
         format: "json",
         ...params,
       }),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HolidayRequestDto } from '../../api/generated/Api.ts'
-import { canCancel, cancellationOf, describeError, formatBalance, toDays } from './holiday.ts'
+import { canCancel, cancellationOf, describeError, earningYearLabel, formatBalance, toDays } from './holiday.ts'
 
 describe('toDays', () => {
   it('uses a fifth of the weekly hours as one day', () => {
@@ -28,7 +28,16 @@ describe('describeError', () => {
   it('translates known codes and keeps unknown ones', () => {
     expect(describeError('TooShortNotice')).toContain('3 months')
     expect(describeError('AlreadyStarted')).toContain('already started')
+    expect(describeError('MoreThanOneWeek')).toContain('one week')
     expect(describeError('Something')).toBe('Something')
+  })
+})
+
+describe('earningYearLabel', () => {
+  it('weeks 1–5 are earned across two calendar years, the 6th week in one', () => {
+    expect(earningYearLabel('Weeks1to5', 2025)).toBe('2025/2026')
+    expect(earningYearLabel('Week6', 2025)).toBe('2025')
+    expect(earningYearLabel('Week6', null)).toBe('')
   })
 })
 

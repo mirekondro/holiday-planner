@@ -4,7 +4,15 @@ import type { HolidayRequestDto } from '../../api/generated/Api.ts'
 import { readProblem, type ProblemInfo } from '../../api/problems.ts'
 import { formatDate, todayIso } from '../employees/employee.ts'
 import { FormProblem } from '../employees/FormErrors.tsx'
-import { accountLabel, canCancel, cancellationOf, describeError, formatBalance, statusLabel } from './holiday.ts'
+import {
+  accountLabel,
+  canCancel,
+  cancellationOf,
+  describeError,
+  earningYearLabel,
+  formatBalance,
+  statusLabel,
+} from './holiday.ts'
 
 interface Props {
   requests: HolidayRequestDto[]
@@ -30,7 +38,7 @@ export default function MyRequests({ requests, weeklyHours, onChanged }: Props) 
     }
   }
 
-  const holidays = requests.filter((r) => r.type === 'Holiday')
+  const holidays = requests.filter((r) => r.type !== 'Cancellation')
   const requestErrors = problem?.fields.request ?? []
 
   if (holidays.length === 0) return <p>You have no requests yet.</p>
@@ -67,7 +75,9 @@ export default function MyRequests({ requests, weeklyHours, onChanged }: Props) 
             return (
               <tr key={id}>
                 <td>
-                  {formatDate(holiday.from)} – {formatDate(holiday.to)}
+                  {holiday.type === 'Transfer'
+                    ? `Transfer from ${earningYearLabel(holiday.account, holiday.earningYear)} to the next year`
+                    : `${formatDate(holiday.from)} – ${formatDate(holiday.to)}`}
                 </td>
                 <td>{holiday.account ? accountLabel[holiday.account] : ''}</td>
                 <td>{formatBalance(holiday.hours, weeklyHours)}</td>

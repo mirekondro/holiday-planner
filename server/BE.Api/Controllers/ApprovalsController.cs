@@ -56,6 +56,9 @@ public class ApprovalsController(AppDataConnection db, TimeProvider time) : Cont
         if (request.Type == nameof(RequestType.Cancellation))
             return await ApproveCancellationAsync(request, body);
 
+        if (request.Type == nameof(RequestType.Transfer))
+            return await ApproveTransferAsync(request, body);
+
         if (request.Type != nameof(RequestType.Holiday))
             return Conflict(new ProblemDetails { Title = $"{request.Type} requests cannot be approved here yet." });
 
@@ -232,6 +235,79 @@ public class ApprovalsController(AppDataConnection db, TimeProvider time) : Cont
 
         return HolidayRequestMapping.ToDto(cancellation);
     }
+
+    private async Task<ActionResult<HolidayRequestDto>> ApproveTransferAsync(RequestEntity transfer, DecideRequestBody body)
+    {
+        var employment = await db.LoadEmploymentAsync(transfer.EmployeeId);
+        if (employment is null || transfer.EarningYear is not { } sourceYear)
+            return NotFound();
+
+        var account = Enum.Parse<HolidayAccount>(transfer.Account);
+        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        var entries = await db.LoadLedgerAsync(transfer.EmployeeId);
+        var sourceBalance = HolidayBalance.InEarningYear(employment, account, sourceYear, today, entries,
+            await db.LoadAccrualRulesAsync());
+        var alreadyTransferred = await db.Requests
+            .Where(r => r.EmployeeId == transfer.EmployeeId && r.Type == nameof(RequestType.Transfer)
+                        && r.Account == transfer.Account && r.EarningYear == sourceYear
+                        && r.Status == nameof(RequestStatus.Approved))
+            .SumAsync(r => (decimal?)r.Hours) ?? 0m;
+
+        var errors = TransferRules.Validate(transfer.Hours, employment.ScheduleOn(today)?.WeeklyHours ?? 0m,
+            alreadyTransferred, sourceBalance);
+        if (errors.Count > 0)
+        {
+            foreach (var error in errors)
+                ModelState.AddModelError("request", error.ToString());
+            return ValidationProblem(ModelState);
+        }
+
+        var now = time.GetUtcNow();
+        var comment = CleanComment(body.Comment);
+        var decidedBy = CurrentUserId();
+
+        await using (var tx = await db.BeginTransactionAsync())
+        {
+            var updated = await db.Requests
+                .Where(r => r.Id == transfer.Id && r.Status == nameof(RequestStatus.Pending))
+                .Set(r => r.Status, nameof(RequestStatus.Approved))
+                .Set(r => r.DecidedBy, decidedBy)
+                .Set(r => r.DecidedAt, (DateTimeOffset?)now)
+                .Set(r => r.Comment, comment)
+                .UpdateAsync();
+
+            if (updated == 0)
+                return Conflict(new ProblemDetails { Title = "The request was decided by someone else in the meantime." });
+
+            await db.InsertAsync(TransferEntry(transfer, sourceYear, LedgerEntryType.TransferOut, -transfer.Hours, today, now));
+            await db.InsertAsync(TransferEntry(transfer, sourceYear + 1, LedgerEntryType.TransferIn, transfer.Hours, today, now));
+
+            await tx.CommitAsync();
+        }
+
+        transfer.Status = nameof(RequestStatus.Approved);
+        transfer.DecidedBy = decidedBy;
+        transfer.DecidedAt = now;
+        transfer.Comment = comment;
+
+        return HolidayRequestMapping.ToDto(transfer);
+    }
+
+    private static LedgerEntryEntity TransferEntry(RequestEntity transfer, int earningYear, LedgerEntryType type,
+        decimal hours, DateOnly date, DateTimeOffset now) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            EmployeeId = transfer.EmployeeId,
+            Account = transfer.Account,
+            EarningYear = earningYear,
+            EntryDate = date,
+            Type = type.ToString(),
+            Hours = hours,
+            RequestId = transfer.Id,
+            Note = "Transferred to the next holiday year",
+            CreatedAt = now,
+        };
 
     private async Task<decimal> AvailableHoursAsync(RequestEntity request)
     {

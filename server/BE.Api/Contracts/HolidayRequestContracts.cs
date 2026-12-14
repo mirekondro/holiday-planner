@@ -22,7 +22,12 @@ public record HolidayRequestDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? DecidedAt,
     string? Comment,
-    Guid? RelatedRequestId);
+    Guid? RelatedRequestId,
+    int? EarningYear);
+
+public record CreateTransferRequest(
+    [Required] HolidayAccount? Account,
+    [Required, Range(0.01, 1000)] decimal? Hours);
 
 public record HolidayCostDayDto(DateOnly Date, decimal Hours);
 

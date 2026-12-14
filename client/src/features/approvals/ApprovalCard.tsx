@@ -6,7 +6,7 @@ import { readProblem, type ProblemInfo } from '../../api/problems.ts'
 import { paths } from '../../paths.ts'
 import { formatDate } from '../employees/employee.ts'
 import { FormProblem } from '../employees/FormErrors.tsx'
-import { accountLabel, describeError, formatHours } from '../holiday/holiday.ts'
+import { accountLabel, describeError, earningYearLabel, formatHours } from '../holiday/holiday.ts'
 import { remainingAfter, typeLabel } from './approvals.ts'
 
 interface Props {
@@ -54,11 +54,13 @@ export default function ApprovalCard({ item, onDecided }: Props) {
       <dl className="facts">
         <dt>Dates</dt>
         <dd>
-          {formatDate(request.from)} – {formatDate(request.to)}
+          {request.type === 'Transfer'
+            ? `Transfer from ${earningYearLabel(request.account, request.earningYear)} to the next year`
+            : `${formatDate(request.from)} – ${formatDate(request.to)}`}
         </dd>
         <dt>Account</dt>
         <dd>{request.account ? accountLabel[request.account] : ''}</dd>
-        <dt>{request.type === 'Cancellation' ? 'Hours returned' : 'Cost'}</dt>
+        <dt>{request.type === 'Cancellation' ? 'Hours returned' : request.type === 'Transfer' ? 'Hours moved' : 'Cost'}</dt>
         <dd>{formatHours(request.hours)}</dd>
         <dt>Available now</dt>
         <dd>{formatHours(item.availableHours)}</dd>

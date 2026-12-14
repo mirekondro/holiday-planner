@@ -174,6 +174,61 @@ public class HolidayRequestsController(AppDataConnection db, TimeProvider time) 
         return Created($"/api/holiday-requests/{cancellation.Id}", ToDto(cancellation));
     }
 
+    [HttpPost("transfers")]
+    [ProducesResponseType<HolidayRequestDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<HolidayRequestDto>> Transfer(CreateTransferRequest body)
+    {
+        if (CurrentEmployeeId() is not { } employeeId)
+            return Forbid();
+
+        var employment = await db.LoadEmploymentAsync(employeeId);
+        if (employment is null)
+            return Forbid();
+
+        var account = body.Account!.Value;
+        var hours = body.Hours!.Value;
+        var today = Today();
+        var sourceYear = TransferRules.SourceEarningYear(account, today);
+        var entries = await db.LoadLedgerAsync(employeeId);
+        var rules = await db.LoadAccrualRulesAsync();
+
+        var sourceBalance = sourceYear is { } year
+            ? HolidayBalance.InEarningYear(employment, account, year, today, entries, rules)
+            : 0m;
+        var accountName = account.ToString();
+        var alreadyTransferred = await db.Requests
+            .Where(r => r.EmployeeId == employeeId && r.Type == nameof(RequestType.Transfer)
+                        && r.Account == accountName && r.EarningYear == sourceYear
+                        && (r.Status == nameof(RequestStatus.Pending) || r.Status == nameof(RequestStatus.Approved)))
+            .SumAsync(r => (decimal?)r.Hours) ?? 0m;
+
+        var errors = TransferRules.Validate(hours, employment.ScheduleOn(today)?.WeeklyHours ?? 0m,
+            alreadyTransferred, sourceBalance);
+        if (errors.Count > 0)
+        {
+            foreach (var error in errors)
+                ModelState.AddModelError("request", error.ToString());
+            return ValidationProblem(ModelState);
+        }
+
+        var transfer = new RequestEntity
+        {
+            Id = Guid.NewGuid(),
+            EmployeeId = employeeId,
+            Type = nameof(RequestType.Transfer),
+            Account = accountName,
+            Hours = hours,
+            EarningYear = sourceYear,
+            Status = nameof(RequestStatus.Pending),
+            CreatedAt = time.GetUtcNow(),
+        };
+        await db.InsertAsync(transfer);
+
+        return Created($"/api/holiday-requests/{transfer.Id}", ToDto(transfer));
+    }
+
     private async Task<(HolidayRequest Request, HolidayRequestValidation? Validation)> ValidateAsync(
         Guid employeeId, CreateHolidayRequestRequest body)
     {

@@ -2,6 +2,7 @@ using BE.Api.Auth;
 using BE.Api.Contracts;
 using BE.Domain.Users;
 using BE.Domain.Employees;
+using BE.Domain.Holiday;
 using BE.Infrastructure.Database;
 using BE.Infrastructure.Entities;
 using LinqToDB;
@@ -179,6 +180,7 @@ public class EmployeesController(AppDataConnection db) : ControllerBase
             return ValidationProblem(ModelState);
 
         var schedule = new WorkScheduleEntity { Id = Guid.NewGuid(), EmployeeId = id, ValidFrom = validFrom, ValidTo = null };
+        var conversion = await ConversionAsync(id, validFrom, week);
 
         await using (var tx = await db.BeginTransactionAsync())
         {
@@ -190,11 +192,40 @@ public class EmployeesController(AppDataConnection db) : ControllerBase
             await db.InsertAsync(schedule);
             foreach (var day in ScheduleMapping.ToEntities(schedule.Id, week))
                 await db.InsertAsync(day);
+            foreach (var entry in conversion)
+            {
+                await db.InsertAsync(new LedgerEntryEntity
+                {
+                    Id = Guid.NewGuid(),
+                    EmployeeId = id,
+                    Account = entry.Account.ToString(),
+                    EarningYear = entry.EarningYear,
+                    EntryDate = validFrom,
+                    Type = nameof(LedgerEntryType.ScheduleConversion),
+                    Hours = entry.Hours,
+                    Note = "Balance converted to the new schedule so the number of days stays the same",
+                    CreatedAt = DateTimeOffset.UtcNow,
+                });
+            }
             await tx.CommitAsync();
         }
 
-        // Converting the remaining balance so the number of days stays the same is done by the ledger (separate issue).
         return Created($"/api/employees/{id}/schedules", await LoadSchedules(id));
+    }
+
+    private async Task<IReadOnlyList<ScheduleConversionEntry>> ConversionAsync(Guid employeeId, DateOnly validFrom,
+        IEnumerable<ScheduleDay> week)
+    {
+        var employment = await db.LoadEmploymentAsync(employeeId);
+        var oldWeeklyHours = employment?.ScheduleOn(validFrom)?.WeeklyHours ?? 0m;
+        if (employment is null || oldWeeklyHours == 0m)
+            return [];
+
+        var newWeeklyHours = WorkScheduleRules.ToWorkSchedule(validFrom, null, week).WeeklyHours;
+        var entries = await db.LoadLedgerAsync(employeeId);
+
+        return ScheduleConversion.Convert(employment, validFrom, oldWeeklyHours, newWeeklyHours, entries,
+            await db.LoadAccrualRulesAsync());
     }
 
     private async Task<List<WorkSchedulePeriodDto>> LoadSchedules(Guid employeeId)

@@ -8,6 +8,7 @@ export const typeLabel: Record<RequestType, string> = {
 
 export function remainingAfter(item: RequestForApprovalDto): number {
   const hours = item.request?.hours ?? 0
-  const change = item.request?.type === 'Cancellation' ? hours : -hours
+  const type = item.request?.type
+  const change = type === 'Cancellation' ? hours : type === 'Transfer' ? 0 : -hours
   return Math.round(((item.availableHours ?? 0) + change) * 100) / 100
 }
