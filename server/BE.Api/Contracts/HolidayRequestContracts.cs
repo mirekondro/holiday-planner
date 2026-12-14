@@ -21,7 +21,8 @@ public record HolidayRequestDto(
     RequestStatus Status,
     DateTimeOffset CreatedAt,
     DateTimeOffset? DecidedAt,
-    string? Comment);
+    string? Comment,
+    Guid? RelatedRequestId);
 
 public record HolidayCostDayDto(DateOnly Date, decimal Hours);
 

@@ -53,6 +53,9 @@ public class ApprovalsController(AppDataConnection db, TimeProvider time) : Cont
         if (request.Status != nameof(RequestStatus.Pending))
             return Conflict(new ProblemDetails { Title = "Only pending requests can be approved or declined." });
 
+        if (request.Type == nameof(RequestType.Cancellation))
+            return await ApproveCancellationAsync(request, body);
+
         if (request.Type != nameof(RequestType.Holiday))
             return Conflict(new ProblemDetails { Title = $"{request.Type} requests cannot be approved here yet." });
 
@@ -153,6 +156,81 @@ public class ApprovalsController(AppDataConnection db, TimeProvider time) : Cont
             return Conflict(new ProblemDetails { Title = "Only pending requests can be approved or declined." });
 
         return HolidayRequestMapping.ToDto(request);
+    }
+
+    private async Task<ActionResult<HolidayRequestDto>> ApproveCancellationAsync(RequestEntity cancellation,
+        DecideRequestBody body)
+    {
+        var holidayId = cancellation.RelatedRequestId!.Value;
+        var holiday = await db.Requests.FirstOrDefaultAsync(r => r.Id == holidayId);
+        if (holiday is null || holiday.StartDate is null)
+            return NotFound();
+
+        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        var alreadyCancelled = await db.Requests.AnyAsync(r =>
+            r.Type == nameof(RequestType.Cancellation) && r.Status == nameof(RequestStatus.Approved)
+            && r.RelatedRequestId == holidayId);
+
+        var errors = CancellationRequestRules.Validate(
+            holiday.Type == nameof(RequestType.Holiday) && holiday.Status == nameof(RequestStatus.Approved),
+            alreadyCancelled, false, holiday.StartDate.Value, today);
+
+        if (errors.Count > 0)
+        {
+            foreach (var error in errors)
+                ModelState.AddModelError("request", error.ToString());
+            return ValidationProblem(ModelState);
+        }
+
+        var usage = await db.LedgerEntries
+            .Where(e => e.RequestId == holidayId && e.Type == nameof(LedgerEntryType.Usage))
+            .ToListAsync();
+        var returned = -usage.Sum(e => e.Hours);
+        var now = time.GetUtcNow();
+        var comment = CleanComment(body.Comment);
+        var decidedBy = CurrentUserId();
+
+        await using (var tx = await db.BeginTransactionAsync())
+        {
+            var updated = await db.Requests
+                .Where(r => r.Id == cancellation.Id && r.Status == nameof(RequestStatus.Pending))
+                .Set(r => r.Status, nameof(RequestStatus.Approved))
+                .Set(r => r.Hours, returned)
+                .Set(r => r.DecidedBy, decidedBy)
+                .Set(r => r.DecidedAt, (DateTimeOffset?)now)
+                .Set(r => r.Comment, comment)
+                .UpdateAsync();
+
+            if (updated == 0)
+                return Conflict(new ProblemDetails { Title = "The request was decided by someone else in the meantime." });
+
+            foreach (var used in usage)
+            {
+                await db.InsertAsync(new LedgerEntryEntity
+                {
+                    Id = Guid.NewGuid(),
+                    EmployeeId = used.EmployeeId,
+                    Account = used.Account,
+                    EarningYear = used.EarningYear,
+                    EntryDate = today,
+                    Type = nameof(LedgerEntryType.CancellationReturn),
+                    Hours = -used.Hours,
+                    RequestId = cancellation.Id,
+                    Note = "Holiday cancelled at the employee's request",
+                    CreatedAt = now,
+                });
+            }
+
+            await tx.CommitAsync();
+        }
+
+        cancellation.Status = nameof(RequestStatus.Approved);
+        cancellation.Hours = returned;
+        cancellation.DecidedBy = decidedBy;
+        cancellation.DecidedAt = now;
+        cancellation.Comment = comment;
+
+        return HolidayRequestMapping.ToDto(cancellation);
     }
 
     private async Task<decimal> AvailableHoursAsync(RequestEntity request)

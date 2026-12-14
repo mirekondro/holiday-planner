@@ -116,6 +116,64 @@ public class HolidayRequestsController(AppDataConnection db, TimeProvider time) 
         return ToDto(request);
     }
 
+    [HttpPost("{id:guid}/cancel")]
+    [ProducesResponseType<HolidayRequestDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<HolidayRequestDto>> Cancel(Guid id)
+    {
+        if (CurrentEmployeeId() is not { } employeeId)
+            return Forbid();
+
+        var holiday = await db.Requests.FirstOrDefaultAsync(r => r.Id == id && r.EmployeeId == employeeId);
+        if (holiday is null || holiday.StartDate is null)
+            return NotFound();
+
+        var cancellations = await db.Requests
+            .Where(c => c.Type == nameof(RequestType.Cancellation) && c.RelatedRequestId == id)
+            .ToListAsync();
+
+        var errors = CancellationRequestRules.Validate(
+            holiday.Type == nameof(RequestType.Holiday) && holiday.Status == nameof(RequestStatus.Approved),
+            cancellations.Any(c => c.Status == nameof(RequestStatus.Approved)),
+            cancellations.Any(c => c.Status == nameof(RequestStatus.Pending)),
+            holiday.StartDate.Value, Today());
+
+        if (errors.Contains(CancellationRequestError.AlreadyCancelled)
+            || errors.Contains(CancellationRequestError.AlreadyRequested))
+            return Conflict(new ProblemDetails
+            {
+                Title = "This holiday is already cancelled or has a cancellation waiting for approval."
+            });
+
+        if (errors.Count > 0)
+        {
+            foreach (var error in errors)
+                ModelState.AddModelError("request", error.ToString());
+            return ValidationProblem(ModelState);
+        }
+
+        var cancellation = new RequestEntity
+        {
+            Id = Guid.NewGuid(),
+            EmployeeId = employeeId,
+            Type = nameof(RequestType.Cancellation),
+            Account = holiday.Account,
+            StartDate = holiday.StartDate,
+            EndDate = holiday.EndDate,
+            Hours = holiday.Hours,
+            IsMainHoliday = holiday.IsMainHoliday,
+            RelatedRequestId = holiday.Id,
+            Status = nameof(RequestStatus.Pending),
+            CreatedAt = time.GetUtcNow(),
+        };
+        await db.InsertAsync(cancellation);
+
+        return Created($"/api/holiday-requests/{cancellation.Id}", ToDto(cancellation));
+    }
+
     private async Task<(HolidayRequest Request, HolidayRequestValidation? Validation)> ValidateAsync(
         Guid employeeId, CreateHolidayRequestRequest body)
     {

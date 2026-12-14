@@ -13,4 +13,8 @@ describe('remainingAfter', () => {
   it('treats missing numbers as zero', () => {
     expect(remainingAfter({})).toBe(0)
   })
+
+  it('a cancellation gives the hours back', () => {
+    expect(remainingAfter({ availableHours: 10, request: { type: 'Cancellation', hours: 15 } })).toBe(25)
+  })
 })

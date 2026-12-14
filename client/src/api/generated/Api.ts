@@ -70,6 +70,8 @@ export interface HolidayRequestDto {
   /** @format date-time */
   decidedAt?: string | null;
   comment?: string | null;
+  /** @format guid */
+  relatedRequestId?: string | null;
 }
 
 export type ValidationProblemDetails = HttpValidationProblemDetails & {
@@ -1458,6 +1460,26 @@ export class Api<
     holidayRequestsWithdraw: (id: string, params: RequestParams = {}) =>
       this.request<HolidayRequestDto, ProblemDetails>({
         path: `/api/holiday-requests/${id}/withdraw`,
+        method: "POST",
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags HolidayRequests
+     * @name HolidayRequestsCancel
+     * @request POST:/api/holiday-requests/{id}/cancel
+     * @secure
+     */
+    holidayRequestsCancel: (id: string, params: RequestParams = {}) =>
+      this.request<
+        HolidayRequestDto,
+        ValidationProblemDetails | ProblemDetails
+      >({
+        path: `/api/holiday-requests/${id}/cancel`,
         method: "POST",
         secure: true,
         format: "json",

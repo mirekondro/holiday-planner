@@ -58,7 +58,7 @@ export default function ApprovalCard({ item, onDecided }: Props) {
         </dd>
         <dt>Account</dt>
         <dd>{request.account ? accountLabel[request.account] : ''}</dd>
-        <dt>Cost</dt>
+        <dt>{request.type === 'Cancellation' ? 'Hours returned' : 'Cost'}</dt>
         <dd>{formatHours(request.hours)}</dd>
         <dt>Available now</dt>
         <dd>{formatHours(item.availableHours)}</dd>
