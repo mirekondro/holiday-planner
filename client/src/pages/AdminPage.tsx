@@ -1,4 +1,5 @@
 import DaysOffAdmin from '../features/admin/DaysOffAdmin.tsx'
+import RulesAdmin from '../features/admin/RulesAdmin.tsx'
 
 export default function AdminPage() {
   return (
@@ -12,7 +13,7 @@ export default function AdminPage() {
 
       <div className="card">
         <h2>Holiday rules</h2>
-        <p className="placeholder">Rule parameters with start dates and presets will be managed here.</p>
+        <RulesAdmin />
       </div>
     </section>
   )
