@@ -7,6 +7,7 @@ import BalanceCards from '../features/holiday/BalanceCards.tsx'
 import MyRequests from '../features/holiday/MyRequests.tsx'
 import ProjectionChart from '../features/holiday/ProjectionChart.tsx'
 import RequestForm from '../features/holiday/RequestForm.tsx'
+import TransferForm from '../features/holiday/TransferForm.tsx'
 import '../features/employees/employees.css'
 import '../features/holiday/holiday.css'
 
@@ -45,6 +46,10 @@ export default function MyHolidayPage() {
                     <div className="card">
                         <h2>Apply for holiday</h2>
                         <RequestForm weeklyHours={weeklyHours} onCreated={refresh} />
+                    </div>
+                    <div className="card">
+                        <h2>Transfer to next holiday year</h2>
+                        <TransferForm weeklyHours={weeklyHours} onCreated={refresh} />
                     </div>
                     <div className="card">
                         <h2>My requests</h2>

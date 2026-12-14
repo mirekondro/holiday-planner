@@ -53,6 +53,12 @@ public class ApprovalsController(AppDataConnection db, TimeProvider time) : Cont
         if (request.Status != nameof(RequestStatus.Pending))
             return Conflict(new ProblemDetails { Title = "Only pending requests can be approved or declined." });
 
+        if (request.Type == nameof(RequestType.Cancellation))
+            return await ApproveCancellationAsync(request, body);
+
+        if (request.Type == nameof(RequestType.Transfer))
+            return await ApproveTransferAsync(request, body);
+
         if (request.Type != nameof(RequestType.Holiday))
             return Conflict(new ProblemDetails { Title = $"{request.Type} requests cannot be approved here yet." });
 
@@ -154,6 +160,154 @@ public class ApprovalsController(AppDataConnection db, TimeProvider time) : Cont
 
         return HolidayRequestMapping.ToDto(request);
     }
+
+    private async Task<ActionResult<HolidayRequestDto>> ApproveCancellationAsync(RequestEntity cancellation,
+        DecideRequestBody body)
+    {
+        var holidayId = cancellation.RelatedRequestId!.Value;
+        var holiday = await db.Requests.FirstOrDefaultAsync(r => r.Id == holidayId);
+        if (holiday is null || holiday.StartDate is null)
+            return NotFound();
+
+        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        var alreadyCancelled = await db.Requests.AnyAsync(r =>
+            r.Type == nameof(RequestType.Cancellation) && r.Status == nameof(RequestStatus.Approved)
+            && r.RelatedRequestId == holidayId);
+
+        var errors = CancellationRequestRules.Validate(
+            holiday.Type == nameof(RequestType.Holiday) && holiday.Status == nameof(RequestStatus.Approved),
+            alreadyCancelled, false, holiday.StartDate.Value, today);
+
+        if (errors.Count > 0)
+        {
+            foreach (var error in errors)
+                ModelState.AddModelError("request", error.ToString());
+            return ValidationProblem(ModelState);
+        }
+
+        var usage = await db.LedgerEntries
+            .Where(e => e.RequestId == holidayId && e.Type == nameof(LedgerEntryType.Usage))
+            .ToListAsync();
+        var returned = -usage.Sum(e => e.Hours);
+        var now = time.GetUtcNow();
+        var comment = CleanComment(body.Comment);
+        var decidedBy = CurrentUserId();
+
+        await using (var tx = await db.BeginTransactionAsync())
+        {
+            var updated = await db.Requests
+                .Where(r => r.Id == cancellation.Id && r.Status == nameof(RequestStatus.Pending))
+                .Set(r => r.Status, nameof(RequestStatus.Approved))
+                .Set(r => r.Hours, returned)
+                .Set(r => r.DecidedBy, decidedBy)
+                .Set(r => r.DecidedAt, (DateTimeOffset?)now)
+                .Set(r => r.Comment, comment)
+                .UpdateAsync();
+
+            if (updated == 0)
+                return Conflict(new ProblemDetails { Title = "The request was decided by someone else in the meantime." });
+
+            foreach (var used in usage)
+            {
+                await db.InsertAsync(new LedgerEntryEntity
+                {
+                    Id = Guid.NewGuid(),
+                    EmployeeId = used.EmployeeId,
+                    Account = used.Account,
+                    EarningYear = used.EarningYear,
+                    EntryDate = today,
+                    Type = nameof(LedgerEntryType.CancellationReturn),
+                    Hours = -used.Hours,
+                    RequestId = cancellation.Id,
+                    Note = "Holiday cancelled at the employee's request",
+                    CreatedAt = now,
+                });
+            }
+
+            await tx.CommitAsync();
+        }
+
+        cancellation.Status = nameof(RequestStatus.Approved);
+        cancellation.Hours = returned;
+        cancellation.DecidedBy = decidedBy;
+        cancellation.DecidedAt = now;
+        cancellation.Comment = comment;
+
+        return HolidayRequestMapping.ToDto(cancellation);
+    }
+
+    private async Task<ActionResult<HolidayRequestDto>> ApproveTransferAsync(RequestEntity transfer, DecideRequestBody body)
+    {
+        var employment = await db.LoadEmploymentAsync(transfer.EmployeeId);
+        if (employment is null || transfer.EarningYear is not { } sourceYear)
+            return NotFound();
+
+        var account = Enum.Parse<HolidayAccount>(transfer.Account);
+        var today = DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+        var entries = await db.LoadLedgerAsync(transfer.EmployeeId);
+        var sourceBalance = HolidayBalance.InEarningYear(employment, account, sourceYear, today, entries,
+            await db.LoadAccrualRulesAsync());
+        var alreadyTransferred = await db.Requests
+            .Where(r => r.EmployeeId == transfer.EmployeeId && r.Type == nameof(RequestType.Transfer)
+                        && r.Account == transfer.Account && r.EarningYear == sourceYear
+                        && r.Status == nameof(RequestStatus.Approved))
+            .SumAsync(r => (decimal?)r.Hours) ?? 0m;
+
+        var errors = TransferRules.Validate(transfer.Hours, employment.ScheduleOn(today)?.WeeklyHours ?? 0m,
+            alreadyTransferred, sourceBalance);
+        if (errors.Count > 0)
+        {
+            foreach (var error in errors)
+                ModelState.AddModelError("request", error.ToString());
+            return ValidationProblem(ModelState);
+        }
+
+        var now = time.GetUtcNow();
+        var comment = CleanComment(body.Comment);
+        var decidedBy = CurrentUserId();
+
+        await using (var tx = await db.BeginTransactionAsync())
+        {
+            var updated = await db.Requests
+                .Where(r => r.Id == transfer.Id && r.Status == nameof(RequestStatus.Pending))
+                .Set(r => r.Status, nameof(RequestStatus.Approved))
+                .Set(r => r.DecidedBy, decidedBy)
+                .Set(r => r.DecidedAt, (DateTimeOffset?)now)
+                .Set(r => r.Comment, comment)
+                .UpdateAsync();
+
+            if (updated == 0)
+                return Conflict(new ProblemDetails { Title = "The request was decided by someone else in the meantime." });
+
+            await db.InsertAsync(TransferEntry(transfer, sourceYear, LedgerEntryType.TransferOut, -transfer.Hours, today, now));
+            await db.InsertAsync(TransferEntry(transfer, sourceYear + 1, LedgerEntryType.TransferIn, transfer.Hours, today, now));
+
+            await tx.CommitAsync();
+        }
+
+        transfer.Status = nameof(RequestStatus.Approved);
+        transfer.DecidedBy = decidedBy;
+        transfer.DecidedAt = now;
+        transfer.Comment = comment;
+
+        return HolidayRequestMapping.ToDto(transfer);
+    }
+
+    private static LedgerEntryEntity TransferEntry(RequestEntity transfer, int earningYear, LedgerEntryType type,
+        decimal hours, DateOnly date, DateTimeOffset now) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            EmployeeId = transfer.EmployeeId,
+            Account = transfer.Account,
+            EarningYear = earningYear,
+            EntryDate = date,
+            Type = type.ToString(),
+            Hours = hours,
+            RequestId = transfer.Id,
+            Note = "Transferred to the next holiday year",
+            CreatedAt = now,
+        };
 
     private async Task<decimal> AvailableHoursAsync(RequestEntity request)
     {

@@ -13,4 +13,12 @@ describe('remainingAfter', () => {
   it('treats missing numbers as zero', () => {
     expect(remainingAfter({})).toBe(0)
   })
+
+  it('a transfer only moves hours to the next year', () => {
+    expect(remainingAfter({ availableHours: 40, request: { type: 'Transfer', hours: 20 } })).toBe(40)
+  })
+
+  it('a cancellation gives the hours back', () => {
+    expect(remainingAfter({ availableHours: 10, request: { type: 'Cancellation', hours: 15 } })).toBe(25)
+  })
 })
