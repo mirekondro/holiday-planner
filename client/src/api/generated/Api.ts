@@ -10,6 +10,10 @@
  * ---------------------------------------------------------------
  */
 
+export type SettlementReason = "Expired" | "Leaving";
+
+export type SettlementKind = "HolidayFund" | "Payout";
+
 export type RuleKey =
   | "FullTimeWeeklyHours"
   | "Weeks1to5HoursPerYear"
@@ -480,6 +484,26 @@ export interface RulePresetValueDto {
 export interface ApplyPresetRequest {
   /** @format date */
   validFrom?: string | null;
+}
+
+export interface SettlementDto {
+  /** @format guid */
+  employeeId?: string;
+  /** @format date */
+  on?: string;
+  /** @format date */
+  employmentEnd?: string | null;
+  items?: SettlementItemDto[];
+}
+
+export interface SettlementItemDto {
+  account?: HolidayAccount;
+  /** @format int32 */
+  earningYear?: number;
+  kind?: SettlementKind;
+  reason?: SettlementReason;
+  /** @format decimal */
+  hours?: number;
 }
 
 export interface UserDto {
@@ -1603,6 +1627,48 @@ export class Api<
         body: data,
         secure: true,
         type: "application/json",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Settlements
+     * @name SettlementsPreview
+     * @request GET:/api/settlements/{employeeId}
+     * @secure
+     */
+    settlementsPreview: (
+      employeeId: string,
+      query?: {
+        /** @format date */
+        on?: string | null;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<SettlementDto, ProblemDetails>({
+        path: `/api/settlements/${employeeId}`,
+        method: "GET",
+        query: query,
+        secure: true,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Settlements
+     * @name SettlementsRecord
+     * @request POST:/api/settlements/{employeeId}
+     * @secure
+     */
+    settlementsRecord: (employeeId: string, params: RequestParams = {}) =>
+      this.request<SettlementItemDto[], ProblemDetails>({
+        path: `/api/settlements/${employeeId}`,
+        method: "POST",
+        secure: true,
         format: "json",
         ...params,
       }),
