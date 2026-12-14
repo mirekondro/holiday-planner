@@ -1,4 +1,4 @@
-import type { RuleChangeDto, RuleKey } from '../../api/generated/Api.ts'
+import type { RuleChangeDto, RuleDto, RuleKey, RulePresetDto } from '../../api/generated/Api.ts'
 
 /**
  * Holiday rule parameters (issue #23). Labels, units and limits for the admin page.
@@ -136,4 +136,19 @@ export function ruleErrorText(message: string): string {
   if (message === 'ValidFromNotInFuture') return 'The start date must be in the future.'
   if (message === 'ValueOutOfRange') return 'The value is outside the allowed range.'
   return message
+}
+
+export interface PresetDifference {
+  key: RuleKey
+  now: number | undefined
+  preset: number
+}
+
+/** Rules the preset would change compared with the values in effect now – the preview before applying it. */
+export function presetDifferences(preset: RulePresetDto | undefined, rules: RuleDto[]): PresetDifference[] {
+  return (preset?.values ?? []).flatMap((value) => {
+    if (!value.key || value.value === undefined) return []
+    const now = rules.find((r) => r.key === value.key)?.currentValue
+    return now === value.value ? [] : [{ key: value.key, now, preset: value.value }]
+  })
 }

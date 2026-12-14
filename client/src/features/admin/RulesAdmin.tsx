@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../api/client.ts'
-import type { RuleDto, RuleKey } from '../../api/generated/Api.ts'
+import type { RuleDto, RuleKey, RulePresetsDto } from '../../api/generated/Api.ts'
 import { readProblem, type ProblemInfo } from '../../api/problems.ts'
 import { formatDate, todayIso } from '../employees/employee.ts'
 import { FormProblem } from '../employees/FormErrors.tsx'
@@ -9,6 +9,7 @@ import {
   firstOfNextMonth,
   formatRuleValue,
   plannedChanges,
+  presetDifferences,
   ruleErrorText,
   ruleInfo,
   validateRuleValue,
@@ -21,6 +22,7 @@ import '../employees/employees.css'
  */
 export default function RulesAdmin() {
   const [rules, setRules] = useState<RuleDto[] | null>(null)
+  const [presets, setPresets] = useState<RulePresetsDto | null>(null)
   const [editing, setEditing] = useState<RuleKey | null>(null)
   const [problem, setProblem] = useState<ProblemInfo | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -29,9 +31,12 @@ export default function RulesAdmin() {
 
   useEffect(() => {
     let cancelled = false
-    api.api
-      .rulesGetAll()
-      .then((list) => !cancelled && setRules(list))
+    Promise.all([api.api.rulesGetAll(), api.api.rulesPresets()])
+      .then(([list, presetList]) => {
+        if (cancelled) return
+        setRules(list)
+        setPresets(presetList)
+      })
       .catch((error: unknown) => !cancelled && setProblem(readProblem(error)))
     return () => {
       cancelled = true
@@ -58,6 +63,19 @@ export default function RulesAdmin() {
       </p>
       {message && <p className="success">{message}</p>}
       <FormProblem problem={problem} shownFields={[]} />
+
+      {rules && presets && (
+        <PresetPicker
+          rules={rules}
+          presets={presets}
+          today={today}
+          onApplied={(text) => {
+            setEditing(null)
+            setMessage(text)
+            setReload((n) => n + 1)
+          }}
+        />
+      )}
 
       {rules === null && !problem && <p>Loading…</p>}
       {rules && (
@@ -87,13 +105,7 @@ export default function RulesAdmin() {
                     <div className="muted">{info.description}</div>
                   </td>
                   <td>{formatRuleValue(key, rule.currentValue)}</td>
-                  <td>
-                    {current ? (
-                      formatDate(current.validFrom)
-                    ) : (
-                      <span className="muted">Default</span>
-                    )}
-                  </td>
+                  <td>{current ? formatDate(current.validFrom) : <span className="muted">Default</span>}</td>
                   <td>
                     {planned.length === 0 && <span className="muted">–</span>}
                     <ul className="planned-list">
@@ -221,6 +233,100 @@ function RuleForm({ rule, ruleKey, today, onClose, onSaved }: RuleFormProps) {
         </button>
         <button type="button" className="button secondary" onClick={onClose} disabled={saving}>
           Close
+        </button>
+      </div>
+    </form>
+  )
+}
+
+interface PresetPickerProps {
+  rules: RuleDto[]
+  presets: RulePresetsDto
+  today: string
+  onApplied: (message: string) => void
+}
+
+/** Shows which preset is in effect (or "Custom") and applies a whole preset from a future date. */
+function PresetPicker({ rules, presets, today, onApplied }: PresetPickerProps) {
+  const list = presets.presets ?? []
+  const current = list.find((p) => p.id === presets.currentPresetId)
+  const [presetId, setPresetId] = useState(list.find((p) => p.id !== presets.currentPresetId)?.id ?? '')
+  const [validFrom, setValidFrom] = useState(firstOfNextMonth(today))
+  const [errors, setErrors] = useState<string[]>([])
+  const [problem, setProblem] = useState<ProblemInfo | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const chosen = list.find((p) => p.id === presetId)
+  const differences = presetDifferences(chosen, rules)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setProblem(null)
+    if (!chosen?.id) return setErrors(['Choose a preset.'])
+    if (!validFrom || validFrom <= today) return setErrors(['The start date must be in the future.'])
+    setErrors([])
+
+    setSaving(true)
+    try {
+      await api.api.rulesApplyPreset(chosen.id, { validFrom })
+      onApplied(`Preset “${chosen.name}” will apply from ${formatDate(validFrom)}.`)
+    } catch (error) {
+      const read = readProblem(error)
+      setErrors(Object.values(read.fields).flat().map(ruleErrorText))
+      setProblem(read)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form className="form preset-form" onSubmit={handleSubmit} noValidate>
+      <p>
+        Rule set in effect now: <strong>{current ? current.name : 'Custom – values were changed by hand'}</strong>
+      </p>
+      <div className="date-pair">
+        <label>
+          Preset
+          <select value={presetId} onChange={(e) => setPresetId(e.target.value)}>
+            {list.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Starts on
+          <input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
+        </label>
+      </div>
+      {chosen &&
+        (differences.length === 0 ? (
+          <p className="muted">The values in effect now already match this preset.</p>
+        ) : (
+          <ul className="preset-changes">
+            {differences.map((d) => (
+              <li key={d.key}>
+                {ruleInfo[d.key].label}: {formatRuleValue(d.key, d.now)} →{' '}
+                <strong>{formatRuleValue(d.key, d.preset)}</strong>
+              </li>
+            ))}
+          </ul>
+        ))}
+      <p className="muted">
+        All preset values start on the chosen date. Changes already planned for that date are replaced.
+      </p>
+      {errors.length > 0 && (
+        <ul className="field-errors" role="alert">
+          {errors.map((error) => (
+            <li key={error}>{error}</li>
+          ))}
+        </ul>
+      )}
+      {problem && problem.status !== 400 && <FormProblem problem={problem} shownFields={[]} />}
+      <div className="form-buttons">
+        <button type="submit" className="button" disabled={saving || !chosen}>
+          {saving ? 'Applying…' : 'Apply preset'}
         </button>
       </div>
     </form>
