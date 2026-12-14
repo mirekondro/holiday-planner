@@ -1,0 +1,3 @@
+# A valid robots.txt (before, /robots.txt returned the app's index.html, which Lighthouse flagged).
+User-agent: *
+Allow: /
