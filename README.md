@@ -67,6 +67,28 @@ In the cloud the same keys are environment variables: `Jwt__Key`, `Bootstrap__Sy
 
 ## Sustainability (Lighthouse)
 
+We measured the deployed client (`/login` on https://hp-mirekondro-web.fly.dev) with Lighthouse in Microsoft Edge DevTools, in an incognito window, and kept the second run of each measurement. "Before" was measured on 6 Dec 2026, "after" on 14 Dec 2026, after the fixes below were deployed.
+
+| | Performance | Accessibility | Best Practices | SEO |
+|---|---|---|---|---|
+| Desktop – before | 99 | 91 | 100 | 82 |
+| Desktop – after | 100 | 100 | 100 | 100 |
+| Mobile – before | 100 | 91 | 100 | 82 |
+| Mobile – after | 100 | 100 | 100 | 100 |
+
+| | Before | After |
+|---|---|---|
+| Desktop | ![Lighthouse desktop before](docs/lighthouse/before-desktop.png) | ![Lighthouse desktop after](docs/lighthouse/after-desktop.png) |
+| Mobile | ![Lighthouse mobile before](docs/lighthouse/before-mobile.png) | ![Lighthouse mobile after](docs/lighthouse/after-mobile.png) |
+
+What we changed:
+
+- **Pages load only when they are opened** (`React.lazy` + `Suspense`). The first visit downloads less JavaScript: the initial bundle went from 348 KB to 322 KB (107 KB → 101 KB gzipped). Since then the app has gained several pages (balances, rules, cancellations, illness), but the initial download is still about the same (326 KB), because the new pages are only fetched by the users who open them. Less data transferred means less energy used on the network and on the device.
+- **Contrast** – text colours that failed WCAG AA (4.5:1) were darkened, and in dark mode the text on purple buttons is now dark instead of white (it was 2.64:1). This was the remaining Accessibility issue, and it only showed up when Lighthouse ran in dark mode.
+- **SEO** – added a `meta description` and a `theme-color`, and a valid `robots.txt` (before, the server answered `/robots.txt` with the app's HTML page, which Lighthouse reports as an invalid file).
+
+The app also follows the operating system's dark mode (`prefers-color-scheme`), which saves power on OLED screens. That is why we check both themes.
+
 ## Further work
 
 ## AI disclosure
