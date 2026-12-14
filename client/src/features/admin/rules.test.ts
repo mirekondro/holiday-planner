@@ -4,6 +4,7 @@ import {
   firstOfNextMonth,
   formatRuleValue,
   plannedChanges,
+  presetDifferences,
   ruleErrorText,
   validateRuleValue,
 } from './rules.ts'
@@ -74,5 +75,28 @@ describe('ruleErrorText', () => {
   it('translates API error codes', () => {
     expect(ruleErrorText('ValueOutOfRange')).toBe('The value is outside the allowed range.')
     expect(ruleErrorText('Something else')).toBe('Something else')
+  })
+})
+
+describe('presetDifferences', () => {
+  const rules = [
+    { key: 'Week6HoursPerYear' as const, currentValue: 37 },
+    { key: 'FullTimeWeeklyHours' as const, currentValue: 37 },
+  ]
+
+  it('lists only the rules the preset changes', () => {
+    const preset = {
+      id: 'ferieloven-minimum',
+      values: [
+        { key: 'Week6HoursPerYear' as const, value: 0 },
+        { key: 'FullTimeWeeklyHours' as const, value: 37 },
+      ],
+    }
+    expect(presetDifferences(preset, rules)).toEqual([{ key: 'Week6HoursPerYear', now: 37, preset: 0 }])
+  })
+
+  it('is empty when the preset is already in effect or not chosen', () => {
+    expect(presetDifferences({ values: [{ key: 'Week6HoursPerYear', value: 37 }] }, rules)).toEqual([])
+    expect(presetDifferences(undefined, rules)).toEqual([])
   })
 })
