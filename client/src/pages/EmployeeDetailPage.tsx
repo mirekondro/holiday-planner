@@ -9,6 +9,7 @@ import { formatDate, fullName, isActive, todayIso } from '../features/employees/
 import { CreateLoginForm, DeactivateForm, EditEmployeeForm } from '../features/employees/EmployeeAdminForms.tsx'
 import EmployerCancellation from '../features/employees/EmployerCancellation.tsx'
 import HolidayObstacle from '../features/employees/HolidayObstacle.tsx'
+import SettlementPanel from '../features/settlements/SettlementPanel.tsx'
 import '../features/employees/employees.css'
 import { ChangeScheduleForm, ScheduleHistoryTable } from '../features/employees/ScheduleHistory.tsx'
 import { paths } from '../paths.ts'
@@ -140,6 +141,13 @@ export default function EmployeeDetailPage() {
         <div className="card">
           <h2>Illness before or during holiday</h2>
           <HolidayObstacle employeeId={employeeId} />
+        </div>
+      )}
+
+      {isAccountant && (
+        <div className="card">
+          <h2>Payout and holiday fund</h2>
+          <SettlementPanel employeeId={employeeId} />
         </div>
       )}
 
